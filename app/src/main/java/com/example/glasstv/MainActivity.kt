@@ -276,4 +276,17 @@ class MainActivity : AppCompatActivity() {
         val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
         }
-        val apps = packageManager.queryIntentActivities(mainIntent, 0)
+        val apps = packageManager.queryIntentActivities(mainIntent, 0)            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+
+        val appNames = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Все приложения")
+            .setItems(appNames) { _, which ->
+                val pkg = apps[which].activityInfo.packageName
+                packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
+            }
+            .show()
+    }
+}
+
