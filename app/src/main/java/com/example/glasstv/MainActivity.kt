@@ -1,292 +1,270 @@
 package com.example.glasstv
 
-import android.app.AlertDialog
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
+import android.content.IntentFilter
+import android.graphics.*
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
-import android.os.Bundle
+import android.media.MediaPlayer
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.*
 import android.provider.Settings
-import android.view.Gravity
-import android.view.View
+import android.text.TextUtils
+import android.util.Log
+import android.view.*
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.*
-import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import kotlin.concurrent.thread
+import kotlin.math.sin
 
 class MainActivity : AppCompatActivity() {
 
-    private var isDarkTheme = true
-    private lateinit var rootLayout: LinearLayout
-    private lateinit var clockView: TextClock
-    private lateinit var dateView: TextClock
-    private lateinit var weatherView: TextView
-    private lateinit var themeBtn: Button
-    private val tileButtons = mutableListOf<Button>()
+    private lateinit var rootLayout: FrameLayout
+    private lateinit var desktopLayer: LinearLayout
+    private lateinit var dockContainer: LinearLayout
+    private lateinit var bubbleBgView: BubbleBackgroundView
+    private lateinit var wallpaperView: ImageView
+    private lateinit var ambientOverlay: FrameLayout
+    private lateinit var ambientImage: ImageView
+    private lateinit var modalOverlay: FrameLayout
+    private lateinit var weatherText: TextView
+    private lateinit var greetingText: TextView
+    private lateinit var wifiBadge: TextView
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var themeMode = 0 // 0 = Pearl Pink (Default), 1 = Dark Midnight, 2 = Light Frost
+    private var lang = "ru"
+    private var bubblesEnabled = true
+    private var lastActivityTime = System.currentTimeMillis()
+    private var isAmbientActive = false
+
+    private val prefs by lazy { getSharedPreferences("glass_os_prefs", Context.MODE_PRIVATE) }
+
+    data class AppSlot(val titleRu: String, val titleEn: String, val pkg: String, val actionType: String)
+
+    private val defaultSlots = listOf(
+        AppSlot("Кинопоиск", "Kinopoisk", "ru.kinopoisk.tv", "app"),
+        AppSlot("YouTube", "YouTube", "com.google.android.youtube.tv", "youtube"),
+        AppSlot("Браузер", "Browser", "", "browser"),
+        AppSlot("Установщик", "APK Installer", "", "installer"),
+        AppSlot("Программы", "All Apps", "", "all_apps"),
+        AppSlot("+ Добавить", "+ Add App", "", "add_slot")
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {}
-        })
-
-        rootLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(60, 40, 60, 40)
+        // Глобальный ловец ошибок (защита от черного экрана)
+        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
+            Log.e("GlassOS_Crash", "Uncaught error", throwable)
+            handler.post { showCrashRecoveryDialog(throwable.message ?: "Unknown system error") }
         }
 
-        val topBar = LinearLayout(this).apply {
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        lang = prefs.getString("lang", "ru") ?: "ru"
+        themeMode = prefs.getInt("theme_mode", 0)
+        bubblesEnabled = prefs.getBoolean("bubbles_enabled", true)
+
+        buildBaseUI()
+        playBootAnimationAndSetup()
+        startBackgroundLoops()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        resetIdleTimer()
+        if (isAmbientActive && event.action == KeyEvent.ACTION_DOWN) {
+            hideAmbientMode()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        resetIdleTimer()
+        if (isAmbientActive) {
+            hideAmbientMode()
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun resetIdleTimer() {
+        lastActivityTime = System.currentTimeMillis()
+    }
+
+    private fun buildBaseUI() {
+        rootLayout = FrameLayout(this)
+
+        // 1. Фон-обои
+        wallpaperView = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0f
+        }
+        rootLayout.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
+
+        // 2. Живые плавающие стеклянные пузыри
+        bubbleBgView = BubbleBackgroundView(this)
+        rootLayout.addView(bubbleBgView, FrameLayout.LayoutParams(-1, -1))
+
+        // 3. Основной рабочий стол
+        desktopLayer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(36), dp(24), dp(36), dp(24))
+        }
+
+        // Верхняя панель: слева Погода, справа Минималистик-иконки
+        val topBar = RelativeLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+        }
+
+        val leftInfo = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 10 }
         }
 
-        weatherView = TextView(this).apply {
-            text = "⛅ Уфа: загрузка..."
-            textSize = 22f
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        weatherText = TextView(this).apply {
+            text = if (lang == "ru") "🌡 Уфа: загрузка..." else "🌡 Ufa: loading..."
+            textSize = 15f
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        leftInfo.addView(weatherText)
+        topBar.addView(leftInfo)
+
+        // Правый блок минималистик-иконок
+        val rightIcons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val lp = RelativeLayout.LayoutParams(-2, -2)
+            lp.addRule(RelativeLayout.ALIGN_PARENT_END)
+            layoutParams = lp
         }
 
-        themeBtn = Button(this).apply {
-            text = "☀️ Светлая тема"
-            textSize = 16f
-            isAllCaps = false
-            setPadding(30, 15, 30, 15)
-            isFocusable = true
-            setOnClickListener {
-                isDarkTheme = !isDarkTheme
-                applyGlassTheme()
-            }
+        wifiBadge = createMiniIcon("📶", if (lang == "ru") "Сеть" else "Wi-Fi") {
+            showGlassWifiDialog()
         }
-        setupFocusAnimation(themeBtn)
-        tileButtons.add(themeBtn)
+        val hdmiBtn = createMiniIcon("🔌", "HDMI") { openHdmiSelector() }
+        val themeBtn = createMiniIcon("🎨", if (lang == "ru") "Тема" else "Theme") {
+            themeMode = (themeMode + 1) % 3
+            prefs.edit().putInt("theme_mode", themeMode).apply()
+            applyThemeSmoothly()
+        }
+        val wallBtn = createMiniIcon("🖼", if (lang == "ru") "Обои" else "Wall") {
+            loadOnlineWallpaper()
+        }
+        val settingsBtn = createMiniIcon("⚙️", if (lang == "ru") "Опции" else "Menu") {
+            showGlassSettingsDialog()
+        }
 
-        topBar.addView(weatherView)
-        topBar.addView(themeBtn)
-        rootLayout.addView(topBar)
+        listOf(wifiBadge, hdmiBtn, themeBtn, wallBtn, settingsBtn).forEach {
+            rightIcons.addView(it)
+        }
+        topBar.addView(rightIcons)
+        desktopLayer.addView(topBar)
 
-        clockView = TextClock(this).apply {
+        // Центральный блок: Приветствие + Крупные часы + Дата
+        val centerBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+
+        greetingText = TextView(this).apply {
+            textSize = 18f
+            alpha = 0.85f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(4))
+        }
+
+        val clock = TextClock(this).apply {
             format24Hour = "HH:mm"
             format12Hour = "HH:mm"
-            textSize = 76f
+            textSize = 72f
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             gravity = Gravity.CENTER
         }
-        rootLayout.addView(clockView)
 
-        dateView = TextClock(this).apply {
+        val dateClock = TextClock(this).apply {
             format24Hour = "EEEE, d MMMM"
             format12Hour = "EEEE, d MMMM"
-            textSize = 20f
+            textSize = 18f
+            alpha = 0.8f
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 45 }
         }
-        rootLayout.addView(dateView)
 
-        val row1 = createRow()
-        row1.addView(createGlassTile("🎬 Кинопоиск") {
-            launchAnyPackage(listOf("ru.kinopoisk.tv", "ru.kinopoisk"), "Кинопоиск не найден")
-        })
-        row1.addView(createGlassTile("▶️ YouTube") {
-            launchAnyPackage(
-                listOf(
-                    "com.google.android.youtube.tv",
-                    "com.liskovsoft.smarttubetv.beta",
-                    "com.liskovsoft.smarttubetv",
-                    "com.google.android.youtube"
-                ),
-                "YouTube не установлен"
-            )
-        })
-        row1.addView(createGlassTile("🔌 HDMI / ТВ") {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW).apply { type = "vnd.android.cursor.dir/channel" })
-            } catch (e: Exception) {
-                launchAnyPackage(
-                    listOf("com.android.tv", "com.yandex.tv.input", "com.mediatek.wwtv.tvcenter"),
-                    "Нажмите кнопку Source на пульте"
-                )
-            }
-        })
-        rootLayout.addView(row1)
+        centerBox.addView(greetingText)
+        centerBox.addView(clock)
+        centerBox.addView(dateClock)
+        desktopLayer.addView(centerBox)
 
-        val row2 = createRow()
-        row2.addView(createGlassTile("🌐 Браузер") {
-            launchAnyPackage(
-                listOf(
-                    "com.yandex.browser",
-                    "com.android.chrome",
-                    "org.mozilla.tv.firefox",
-                    "com.phlox.tvwebbrowser"
-                ),
-                "Браузер не установлен"
-            )
-        })
-        row2.addView(createGlassTile("📱 Программы") {
-            showAllAppsDialog()
-        })
-        row2.addView(createGlassTile("⚙️ Настройки") {
-            try {
-                startActivity(Intent(Settings.ACTION_SETTINGS))
-            } catch (e: Exception) {
-                Toast.makeText(this, "Не удалось открыть настройки", Toast.LENGTH_SHORT).show()
-            }
-        })
-        rootLayout.addView(row2)
-
-        setContentView(rootLayout)
-        applyGlassTheme()
-        loadWeatherUfa()
-
-        row1.getChildAt(0).requestFocus()
-    }
-
-    private fun createRow(): LinearLayout {
-        return LinearLayout(this).apply {
+        // Нижний плавный стеклянный хотбар (Dock)
+        val dockWrapper = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2)
+        }
+        dockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 24 }
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            val lp = FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL)
+            layoutParams = lp
         }
-    }
+        dockWrapper.addView(dockContainer)
+        desktopLayer.addView(dockWrapper)
 
-    private fun createGlassTile(title: String, onClick: () -> Unit): Button {
-        val btn = Button(this).apply {
-            text = title
-            textSize = 22f
-            isAllCaps = false
+        rootLayout.addView(desktopLayer, FrameLayout.LayoutParams(-1, -1))
+
+        // 4. Слой стеклянных модальных окон (Wi-Fi, Установщик, Все программы, Приветствие)
+        modalOverlay = FrameLayout(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#99080510"))
+            isClickable = true
             isFocusable = true
-            layoutParams = LinearLayout.LayoutParams(420, 190).apply {
-                marginStart = 16
-                marginEnd = 16
-            }
-            setOnClickListener { onClick() }
         }
-        setupFocusAnimation(btn)
-        tileButtons.add(btn)
-        return btn
+        rootLayout.addView(modalOverlay, FrameLayout.LayoutParams(-1, -1))
+
+        // 5. Слой фото-заставки (Ambient Mode)
+        ambientOverlay = FrameLayout(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.BLACK)
+        }
+        ambientImage = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+        }
+        val ambientClock = TextClock(this).apply {
+            format24Hour = "HH:mm"
+            textSize = 48f
+            setTextColor(Color.WHITE)
+            setShadowLayer(12f, 0f, 4f, Color.BLACK)
+            val lp = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START)
+            lp.setMargins(dp(40), 0, 0, dp(32))
+            layoutParams = lp
+        }
+        ambientOverlay.addView(ambientImage, FrameLayout.LayoutParams(-1, -1))
+        ambientOverlay.addView(ambientClock)
+        rootLayout.addView(ambientOverlay, FrameLayout.LayoutParams(-1, -1))
+
+        setContentView(rootLayout)
+        rebuildDock()
+        applyThemeSmoothly()
     }
 
-    private fun setupFocusAnimation(view: View) {
-        view.setOnFocusChangeListener { v, hasFocus ->
-            val scale = if (hasFocus) 1.07f else 1.0f
-            v.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
-        }
-    }
-
-    private fun applyGlassTheme() {
-        val bgColors = if (isDarkTheme) {
-            intArrayOf(Color.parseColor("#1E293B"), Color.parseColor("#0F172A"), Color.parseColor("#050811"))
-        } else {
-            intArrayOf(Color.parseColor("#E0F2FE"), Color.parseColor("#BAE6FD"), Color.parseColor("#F1F5F9"))
-        }
-
-        rootLayout.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, bgColors)
-
-        val mainTextColor = if (isDarkTheme) Color.parseColor("#F8FAFC") else Color.parseColor("#0F172A")
-        val subTextColor = if (isDarkTheme) Color.parseColor("#94A3B8") else Color.parseColor("#334155")
-
-        clockView.setTextColor(mainTextColor)
-        dateView.setTextColor(subTextColor)
-        weatherView.setTextColor(mainTextColor)
-        themeBtn.text = if (isDarkTheme) "☀️ Светлая тема" else "🌙 Темная тема"
-
-        for (btn in tileButtons) {
-            btn.setTextColor(mainTextColor)
-            btn.background = createGlassDrawable(isDarkTheme)
-        }
-    }
-
-    private fun createGlassDrawable(dark: Boolean): StateListDrawable {
-        val normal = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            if (dark) intArrayOf(Color.parseColor("#2AFFFFFF"), Color.parseColor("#0DFFFFFF"))
-            else intArrayOf(Color.parseColor("#B3FFFFFF"), Color.parseColor("#66FFFFFF"))
-        ).apply {
-            cornerRadius = 48f
-            setStroke(
-                3,
-                if (dark) Color.parseColor("#4DFFFFFF") else Color.parseColor("#FFFFFFFF")
-            )
-        }
-
-        val focused = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            if (dark) intArrayOf(Color.parseColor("#6638BDF8"), Color.parseColor("#33818CF8"))
-            else intArrayOf(Color.parseColor("#E6FFFFFF"), Color.parseColor("#B3E0F2FE"))
-        ).apply {
-            cornerRadius = 48f
-            setStroke(
-                6,
-                if (dark) Color.parseColor("#7DD3FC") else Color.parseColor("#0284C7")
-            )
-        }
-
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), focused)
-            addState(intArrayOf(), normal)
-        }
-    }
-
-    private fun loadWeatherUfa() {
-        thread {
-            try {
-                val url = "https://open-meteo.com"
-                val jsonStr = URL(url).readText()
-                val temp = JSONObject(jsonStr)
-                    .getJSONObject("current_weather")
-                    .getDouble("temperature")
-                val sign = if (temp > 0) "+" else ""
-                runOnUiThread {
-                    weatherView.text = "🌡️ Уфа: $sign${temp.toInt()}°C"
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    weatherView.text = "🌡️ Уфа: нет сети"
-                }
-            }
-        }
-    }
-
-    private fun launchAnyPackage(packages: List<String>, errorMessage: String) {
-        for (pkg in packages) {
-            val intent = packageManager.getLaunchIntentForPackage(pkg)
-            if (intent != null) {
-                startActivity(intent)
-                return
-            }
-        }
-        Toast.makeText(this, errorMessage, Toast.LENGTH_SHORT).show()
-    }
-
-    private fun showAllAppsDialog() {
-        val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-        }
-        val apps = packageManager.queryIntentActivities(mainIntent, 0)            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
-
-        val appNames = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
-
-        AlertDialog.Builder(this)
-            .setTitle("Все приложения")
-            .setItems(appNames) { _, which ->
-                val pkg = apps[which].activityInfo.packageName
-                packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
-            }
-            .show()
-    }
-}
-
+    private fun createMiniIcon(emoji: String, label: String, onClick: () -> Unit): TextView {
