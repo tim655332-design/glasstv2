@@ -23,6 +23,7 @@ jobs:
 
     - name: Generate Project Configs
       run: |
+        rm -f app/src/main/AndroidManifest.xml
         mkdir -p app/src/main/java/com/example/glasstv
         mkdir -p app/src/main/res/values
         mkdir -p app/src/main/res/xml
