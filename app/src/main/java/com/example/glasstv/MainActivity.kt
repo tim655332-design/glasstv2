@@ -976,7 +976,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
+}
     override fun onBackPressed() {
         if (modalOverlay.visibility == View.VISIBLE) closeModal()
     }
@@ -1029,6 +1029,6 @@ class MainActivity : AppCompatActivity() {
             canvas.drawCircle(cx, cy, radius, paint)
         }
     }
-}
+
 
 
