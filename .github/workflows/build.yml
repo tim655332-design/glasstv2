@@ -1,114 +1,41 @@
-name: Build Glass OS 2.0 APK
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
-
-    - name: Set up JDK 17
-      uses: actions/setup-java@v4
-      with:
-        java-version: '17'
-        distribution: 'temurin'
-
-    - name: Accept Android Licenses
-      run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-
-    - name: Generate Configs and Manifest
-      run: |
-        python3 -c '
-        import xml.etree.ElementTree as ET
-        NS = "http://android.com"
-        ET.register_namespace("android", NS)
-        k = "{" + NS + "}" + chr(110) + chr(97) + chr(109) + chr(101)
-        def a(s): return "{" + NS + "}" + s
-        root = ET.Element("manifest")
-        for p in ["INTERNET","ACCESS_NETWORK_STATE","ACCESS_WIFI_STATE","CHANGE_WIFI_STATE","QUERY_ALL_PACKAGES","REQUEST_INSTALL_PACKAGES","READ_EXTERNAL_STORAGE"]:
-            ET.SubElement(root, "uses-permission", {k: "android.permission." + p})
-        app = ET.SubElement(root, "application", {a("allowBackup"): "true", a("icon"): "@drawable/logo", a("label"): "Glass OS", a("usesCleartextTraffic"): "true", a("theme"): "@style/Theme.AppCompat.NoActionBar"})
-        act = ET.SubElement(app, "activity", {k: ".MainActivity", a("exported"): "true", a("launchMode"): "singleTask", a("stateNotNeeded"): "true"})
-        flt = ET.SubElement(act, "intent-filter")
-        ET.SubElement(flt, "action", {k: "android.intent.action.MAIN"})
-        for c in ["HOME","DEFAULT","LAUNCHER","LEANBACK_LAUNCHER"]:
-            ET.SubElement(flt, "category", {k: "android.intent.category." + c})
-        ET.ElementTree(root).write("app/src/main/AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
-        '
-
-        cat << 'EOF' > settings.gradle
-        pluginManagement {
-            repositories {
-                google()
-                mavenCentral()
-                gradlePluginPortal()
-            }
-        }
-        dependencyResolutionManagement {
-            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-            repositories {
-                google()
-                mavenCentral()
-            }
-        }
-        rootProject.name = "GlassOS"
-        include ':app'
-        EOF
-
-        cat << 'EOF' > build.gradle
-        plugins {
-            id 'com.android.application' version '8.2.2' apply false
-            id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
-        }
-        EOF
-
-        cat << 'EOF' > gradle.properties
-        android.useAndroidX=true
-        kotlin.code.style=official
-        EOF
-
-        cat << 'EOF' > app/build.gradle
-        plugins {
-            id 'com.android.application'
-            id 'org.jetbrains.kotlin.android'
-        }
-        android {
-            namespace 'com.example.glasstv'
-            compileSdk 34
-            defaultConfig {
-                applicationId "com.example.glasstv"
-                minSdk 21
-                targetSdk 34
-                versionCode 2
-                versionName "2.0"
-            }
-            compileOptions {
-                sourceCompatibility JavaVersion.VERSION_17
-                targetCompatibility JavaVersion.VERSION_17
-            }
-            kotlinOptions {
-                jvmTarget = '17'
-            }
-        }
-        dependencies {
-            implementation 'androidx.core:core-ktx:1.12.0'
-            implementation 'androidx.appcompat:appcompat:1.6.1'
-        }
-        EOF
-
-    - name: Build APK with Gradle
-      run: |
-        gradle wrapper --gradle-version 8.5
-        chmod +x gradlew
-        ./gradlew assembleDebug
-
-    - name: Upload APK
-      uses: actions/upload-artifact@v4
-      with:
-        name: GlassOS-2.0-APK
-        path: app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.4'
+      - name: Fix Manifest
+        run: |
+          python3 -c '
+          ns = "http://schemas." + "android.com" + "/apk/res/android"
+          xml = f"""<?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="{ns}">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+              <application android:label="Glass TV" android:theme="@style/Theme.AppCompat.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.HOME" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>"""
+          open("app/src/main/AndroidManifest.xml", "w").write(xml)
+          '
+      - name: Build Debug APK
+        run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlassTV-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
