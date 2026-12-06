@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
-import android.media.MediaPlayer
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -47,10 +46,8 @@ class MainActivity : Activity() {
     private val clockRunnable = object : Runnable {
         override fun run() {
             val loc = if (isRussian) Locale("ru") else Locale.ENGLISH
-            val timeStr = SimpleDateFormat("HH:mm", loc).format(Date())
-            val dateStr = SimpleDateFormat("EEE, d MMM", loc).format(Date())
-            clockText.text = "$timeStr • $dateStr"
-            ambientClockText.text = timeStr
+            clockText.text = SimpleDateFormat("HH:mm • EEE, d MMM", loc).format(Date())
+            ambientClockText.text = SimpleDateFormat("HH:mm", loc).format(Date())
             handler.postDelayed(this, 10000L)
         }
     }
@@ -66,7 +63,10 @@ class MainActivity : Activity() {
         rootLayout.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
 
         buildMainUi()
-        buildAmbientOverlay()
+        val ambientPair = GlassExtras.createAmbientOverlay(this)
+        ambientOverlay = ambientPair.first
+        ambientClockText = ambientPair.second
+        rootLayout.addView(ambientOverlay, FrameLayout.LayoutParams(-1, -1))
         setContentView(rootLayout)
 
         applyTheme(false)
@@ -75,7 +75,7 @@ class MainActivity : Activity() {
         handler.post(clockRunnable)
         resetIdleTimer()
 
-        if (!prefs.getBoolean("welcomed_v3", false)) showWelcome() else playWhoosh()
+        if (!prefs.getBoolean("welcomed_v3", false)) GlassExtras.showWelcome(this, prefs) else GlassExtras.playWhoosh(this)
     }
 
     private fun buildMainUi() {
@@ -84,19 +84,17 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding((28 * d).toInt(), (20 * d).toInt(), (28 * d).toInt(), (22 * d).toInt())
         }
-
         val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.logo)
             layoutParams = LinearLayout.LayoutParams((44 * d).toInt(), (44 * d).toInt()).apply { marginEnd = (12 * d).toInt() }
         }
-        val title = TextView(this).apply { text = "Glass OS 3.0"; textSize = 20f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) }
         topBar.addView(logo)
-        topBar.addView(title)
+        topBar.addView(TextView(this).apply { text = "Glass OS 3.0"; textSize = 20f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
         topBar.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
 
         weatherText = makePill("🌤 Уфа: --°") { GlassSystemHelper.fetchUfaWeather(weatherText, isRussian) }
-        val pills = listOf(
+        listOf(
             weatherText,
             makePill("🎨 Обои") { wallIndex = (wallIndex + 1) % 4; prefs.edit().putInt("wall_idx", wallIndex).apply(); wallpaperView.currentStyle = GlassWallpaperView.Style.values()[wallIndex] },
             makePill("🌓 Тема") { themeIndex = (themeIndex + 1) % 3; prefs.edit().putInt("theme_idx", themeIndex).apply(); applyTheme(true) },
@@ -105,20 +103,18 @@ class MainActivity : Activity() {
             makePill("🚀 ОЗУ") { GlassSystemHelper.optimizeMemory(this, isRussian) },
             makePill("📦 APK") { GlassSystemHelper.showApkInstaller(this, isRussian) },
             makePill(if (isRussian) "RU" else "EN") { isRussian = !isRussian; prefs.edit().putBoolean("is_ru", isRussian).apply(); recreate() }
-        )
-        pills.forEach { topBar.addView(it) }
+        ).forEach { topBar.addView(it) }
 
         clockText = TextView(this).apply { textSize = 24f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding((12 * d).toInt(), 0, 0, 0) }
         topBar.addView(clockText)
         mainBox.addView(topBar)
         mainBox.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(1, 0, 1f) })
 
-        val mediaLabel = TextView(this).apply {
+        mainBox.addView(TextView(this).apply {
             text = if (isRussian) "Быстрый доступ и медиа" else "Quick Media & Channels"
             textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#E6FFFFFF"))
             setPadding((8 * d).toInt(), 0, 0, (4 * d).toInt())
-        }
-        mainBox.addView(mediaLabel)
+        })
         mainBox.addView(GlassMediaRow.build(this, isRussian))
 
         dockRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, (10 * d).toInt(), 0, 0) }
@@ -148,15 +144,14 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams((130 * d).toInt(), (90 * d).toInt()).apply { marginEnd = (14 * d).toInt() }
             }
-            val icon = ImageView(this).apply {
+            box.addView(ImageView(this).apply {
                 layoutParams = LinearLayout.LayoutParams((42 * d).toInt(), (42 * d).toInt())
                 if (appInfo != null) setImageDrawable(packageManager.getApplicationIcon(appInfo)) else setImageResource(R.drawable.logo)
-            }
-            val name = TextView(this).apply {
+            })
+            box.addView(TextView(this).apply {
                 text = appInfo?.let { packageManager.getApplicationLabel(it).toString() } ?: (if (isRussian) "+ Слот ${slot + 1}" else "+ Slot ${slot + 1}")
                 textSize = 14f; maxLines = 1; setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            }
-            box.addView(icon); box.addView(name)
+            })
             GlassTvStyle.applyTvFocus(box, radiusDp = 24f, scaleUp = 1.1f)
             box.setOnClickListener {
                 val launch = savedPkg?.let { packageManager.getLeanbackLaunchIntentForPackage(it) ?: packageManager.getLaunchIntentForPackage(it) }
