@@ -707,7 +707,8 @@ class MainActivity : AppCompatActivity() {
             box.addView(scroll)
             list.getChildAt(0)?.requestFocus()
         }
-        private fun showGlassSettingsDialog() {
+        }
+    private fun showGlassSettingsDialog() {
         showGlassModal(if (lang == "ru") "⚙️ Настройки Glass OS 2.0" else "⚙️ Glass OS 2.0 Settings") { box ->
             val ramBtn = createModalButton(getRamLabel()) {
                 System.gc()
