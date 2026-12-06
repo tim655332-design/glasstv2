@@ -488,7 +488,6 @@ class MainActivity : AppCompatActivity() {
                 }, 600)
             }.start()
     }
-
     private fun showWelcomeSetupWizard() {
         showGlassModal(if (lang == "ru") "Привет! / Hello!" else "Hello! / Привет!") { box ->
             val sub = TextView(this).apply {
@@ -510,4 +509,526 @@ class MainActivity : AppCompatActivity() {
                 closeModal()
                 rebuildDock()
             }
+            val enBtn = createModalButton("🇬🇧 English") {
+                lang = "en"
+                prefs.edit().putString("lang", "en").putBoolean("first_run", false).apply()
+                closeModal()
+                rebuildDock()
+            }
+            row.addView(ruBtn)
+            row.addView(enBtn)
+            box.addView(row)
+            ruBtn.requestFocus()
+        }
+    }
+
+    private fun handleSlotClick(slot: AppSlot, index: Int) {
+        when (slot.actionType) {
+            "youtube" -> launchFirstAvailable(listOf("com.google.android.youtube.tv", "com.liskovsoft.smarttubetv.beta", "com.liskovsoft.smarttubetv", "com.google.android.youtube"), "YouTube / SmartTube")
+            "browser" -> launchFirstAvailable(listOf("com.phlox.tvwebbrowser", "com.yandex.browser", "com.android.chrome", "org.mozilla.tv.firefox"), if (lang == "ru") "Браузер" else "Browser")
+            "installer" -> showApkInstallerDialog()
+            "all_apps" -> showAllAppsModal()
+            "add_slot" -> showAppPickerForSlot(0)
+            else -> launchPackage(slot.pkg, if (lang == "ru") slot.titleRu else slot.titleEn)
+        }
+    }
+
+    private fun launchPackage(pkg: String, textLabel: String) {
+        if (pkg.isBlank()) {
+            toast(if (lang == "ru") "Приложение не назначено" else "App not set")
+            return
+        }
+        val intent = packageManager.getLaunchIntentForPackage(pkg)
+            ?: packageManager.getLeanbackLaunchIntentForPackage(pkg)
+        if (intent != null) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+        } else {
+            toast(if (lang == "ru") "$textLabel не установлено" else "$textLabel not installed")
+        }
+    }
+
+    private fun launchFirstAvailable(pkgs: List<String>, textLabel: String) {
+        for (p in pkgs) {
+            val intent = packageManager.getLaunchIntentForPackage(p)
+                ?: packageManager.getLeanbackLaunchIntentForPackage(p)
+            if (intent != null) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                return
+            }
+        }
+        toast(if (lang == "ru") "$textLabel не найдено" else "$textLabel not found")
+    }
+
+    private fun openHdmiSelector() {
+        val candidates = listOf(
+            Intent("com.android.tv.action.VIEW_INPUTS"),
+            Intent("android.settings.INPUT_METHOD_SETTINGS")
+        )
+        for (i in candidates) {
+            try {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+                return
+            } catch (_: Exception) {}
+        }
+        launchFirstAvailable(listOf("com.yandex.tv.input", "com.mediatek.wwtv.tvcenter"), "HDMI / TV")
+    }
+
+    private fun showGlassWifiDialog() {
+        showGlassModal(if (lang == "ru") "📶 Сеть и Wi-Fi" else "📶 Network & Wi-Fi") { box ->
+            val wifiMgr = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            val info = wifiMgr?.connectionInfo
+            val currentSsid = info?.ssid?.replace("\"", "") ?: "Не подключено"
+
+            val status = TextView(this).apply {
+                text = if (lang == "ru") "Текущая сеть: $currentSsid" else "Current network: $currentSsid"
+                textSize = 16f
+                setTextColor(Color.parseColor("#FBCFE8"))
+                setPadding(0, 0, 0, dp(16))
+            }
+            box.addView(status)
+
+            val openSysBtn = createModalButton(if (lang == "ru") "Выбрать роутер (Системный Wi-Fi)" else "Select Router (System Wi-Fi)") {
+                closeModal()
+                startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            box.addView(openSysBtn)
+            openSysBtn.requestFocus()
+        }
+    }
+
+    private fun showApkInstallerDialog() {
+        showGlassModal(if (lang == "ru") "📦 Установщик APK (Флешка и Память)" else "📦 APK Installer (USB & Storage)") { box ->
+            val apkFiles = mutableListOf<File>()
+            val dirs = listOf(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                Environment.getExternalStorageDirectory(),
+                File("/storage")
+            )
+            dirs.forEach { dir ->
+                try {
+                    dir?.walkTopDown()?.maxDepth(3)?.filter { it.isFile && it.name.endsWith(".apk", true) }?.forEach {
+                        if (apkFiles.none { existing -> existing.absolutePath == it.absolutePath }) {
+                            apkFiles.add(it)
+                        }
+                    }
+                } catch (_: Exception) {}
+            }
+
+            if (apkFiles.isEmpty()) {
+                val empty = TextView(this).apply {
+                    text = if (lang == "ru")
+                        "Файлы .apk не найдены.\nПоложите установочный файл на USB-флешку или в папку Downloads."
+                    else "No .apk files found in USB or Downloads."
+                    textSize = 15f
+                    setTextColor(Color.parseColor("#FBCFE8"))
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(10), 0, dp(16))
+                }
+                box.addView(empty)
+            } else {
+                val scroll = ScrollView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(-1, dp(220))
+                }
+                val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                apkFiles.forEach { file ->
+                    val btn = createModalButton("📲 ${file.name}") {
+                        installApkFile(file)
+                    }
+                    list.addView(btn)
+                }
+                scroll.addView(list)
+                box.addView(scroll)
+            }
+        }
+    }
+
+    private fun installApkFile(file: File) {
+        try {
+            val builder = StrictMode.VmPolicy.Builder()
+            StrictMode.setVmPolicy(builder.build())
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.fromFile(file), "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            toast("Ошибка установки: ${e.message}")
+        }
+    }
+
+    private fun getInstalledTvApps(): List<Pair<String, String>> {
+        val mainIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+        return packageManager.queryIntentActivities(mainIntent, 0)
+            .map { it.loadLabel(packageManager).toString() to it.activityInfo.packageName }
+            .filter { it.second != packageName }
+            .distinctBy { it.second }
+            .sortedBy { it.first.lowercase() }
+    }
+
+    private fun showAllAppsModal() {
+        showGlassModal(if (lang == "ru") "📱 Все приложения" else "📱 All Applications") { box ->
+            val apps = getInstalledTvApps()
+            val scroll = ScrollView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(-1, dp(260))
+            }
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            apps.forEach { (appTitle, pkg) ->
+                val btn = createModalButton(appTitle) {
+                    closeModal()
+                    launchPackage(pkg, appTitle)
+                }
+                list.addView(btn)
+            }
+            scroll.addView(list)
+            box.addView(scroll)
+            list.getChildAt(0)?.requestFocus()
+        }
+    }
+
+    private fun showAppPickerForSlot(slotIndex: Int) {
+        showGlassModal(if (lang == "ru") "Выберите программу для плитки #${slotIndex + 1}" else "Pick app for slot #${slotIndex + 1}") { box ->
+            val apps = getInstalledTvApps()
+            val scroll = ScrollView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(-1, dp(260))
+            }
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            apps.forEach { (appTitle, pkg) ->
+                val btn = createModalButton(appTitle) {
+                    saveCustomSlot(slotIndex, AppSlot(appTitle, appTitle, pkg, "app"))
+                    closeModal()
+                    rebuildDock()
+                }
+                list.addView(btn)
+            }
+            scroll.addView(list)
+            box.addView(scroll)
+            list.getChildAt(0)?.requestFocus()
+        }
+        private fun showGlassSettingsDialog() {
+        showGlassModal(if (lang == "ru") "⚙️ Настройки Glass OS 2.0" else "⚙️ Glass OS 2.0 Settings") { box ->
+            val ramBtn = createModalButton(getRamLabel()) {
+                System.gc()
+                toast(if (lang == "ru") "Память оптимизирована!" else "RAM optimized!")
+                closeModal()
+            }
+            val bubbleBtn = createModalButton(
+                if (lang == "ru") "Живые пузыри: ${if (bubblesEnabled) "ВКЛ" else "ВЫКЛ"}"
+                else "Live Bubbles: ${if (bubblesEnabled) "ON" else "OFF"}"
+            ) {
+                bubblesEnabled = !bubblesEnabled
+                prefs.edit().putBoolean("bubbles_enabled", bubblesEnabled).apply()
+                applyThemeSmoothly()
+                closeModal()
+            }
+            val replayWelcomeBtn = createModalButton(
+                if (lang == "ru") "✨ Показать экран приветствия заново" else "✨ Replay Welcome Screen"
+            ) {
+                closeModal()
+                showWelcomeSetupWizard()
+            }
+            val sysSettingsBtn = createModalButton(
+                if (lang == "ru") "🔧 Системные настройки Android" else "🔧 Android System Settings"
+            ) {
+                closeModal()
+                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+
+            listOf(ramBtn, bubbleBtn, replayWelcomeBtn, sysSettingsBtn).forEach { box.addView(it) }
+            ramBtn.requestFocus()
+        }
+    }
+
+    private fun getRamLabel(): String {
+        val actManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memInfo = ActivityManager.MemoryInfo()
+        actManager.getMemoryInfo(memInfo)
+        val availMb = memInfo.availMem / (1024 * 1024)
+        return if (lang == "ru") "🚀 Очистить ОЗУ (Свободно: $availMb МБ)" else "🚀 Clean RAM (Free: $availMb MB)"
+    }
+
+    private fun showCrashRecoveryDialog(errorMsg: String) {
+        showGlassModal("🛡️ Защита от сбоев Glass OS") { box ->
+            val info = TextView(this).apply {
+                text = "Произошёл внутренний сбой:\n$errorMsg"
+                textSize = 14f
+                setTextColor(Color.parseColor("#FDA4AF"))
+                setPadding(0, 0, 0, dp(16))
+            }
+            val restartBtn = createModalButton("🔄 Перезапустить Glass OS") {
+                recreate()
+            }
+            val androidBtn = createModalButton("⚙️ Настройки Android") {
+                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            box.addView(info)
+            box.addView(restartBtn)
+            box.addView(androidBtn)
+            restartBtn.requestFocus()
+        }
+    }
+
+    private fun showGlassModal(title: String, contentBuilder: (LinearLayout) -> Unit) {
+        modalOverlay.removeAllViews()
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(28), dp(24), dp(28), dp(24))
+            background = createLiquidGlassDrawable(0, isDock = true)
+            val lp = FrameLayout.LayoutParams(dp(520), -2, Gravity.CENTER)
+            layoutParams = lp
+        }
+        val titleTv = TextView(this).apply {
+            text = title
+            textSize = 21f
+            setTextColor(Color.parseColor("#FDF2F8"))
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(0, 0, 0, dp(14))
+        }
+        card.addView(titleTv)
+        contentBuilder(card)
+
+        val closeBtn = createModalButton(if (lang == "ru") "Закрыть" else "Close") { closeModal() }
+        card.addView(closeBtn)
+
+        modalOverlay.addView(card)
+        modalOverlay.visibility = View.VISIBLE
+        card.alpha = 0f
+        card.scaleX = 0.9f
+        card.scaleY = 0.9f
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).start()
+    }
+
+    private fun closeModal() {
+        modalOverlay.visibility = View.GONE
+        modalOverlay.removeAllViews()
+        dockContainer.getChildAt(0)?.requestFocus()
+    }
+
+    private fun createModalButton(textLabel: String, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = textLabel
+            textSize = 15f
+            setTextColor(Color.parseColor("#FDF2F8"))
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = createLiquidGlassStateList(0)
+            val lp = LinearLayout.LayoutParams(-1, -2)
+            lp.setMargins(dp(4), dp(5), dp(4), dp(5))
+            layoutParams = lp
+            attachSpringFocus(this, 1.04f)
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun loadOnlineWallpaper() {
+        toast(if (lang == "ru") "Загружаем новые обои..." else "Loading wallpaper...")
+        thread {
+            try {
+                val url = URL("https://picsum.photos")
+                val conn = url.openConnection() as HttpURLConnection
+                conn.instanceFollowRedirects = true
+                conn.connectTimeout = 5000
+                val bmp = BitmapFactory.decodeStream(conn.inputStream)
+                if (bmp != null) {
+                    handler.post {
+                        wallpaperView.setImageBitmap(bmp)
+                        wallpaperView.animate().alpha(0.45f).setDuration(600).start()
+                    }
+                }
+            } catch (_: Exception) {
+                handler.post { toast(if (lang == "ru") "Нет сети для обоев" else "No network") }
+            }
+        }
+    }
+
+    private fun showAmbientMode() {
+        if (isAmbientActive || modalOverlay.visibility == View.VISIBLE) return
+        isAmbientActive = true
+        ambientOverlay.alpha = 0f
+        ambientOverlay.visibility = View.VISIBLE
+        ambientOverlay.animate().alpha(1f).setDuration(800).start()
+        cycleAmbientPhoto()
+    }
+
+    private fun hideAmbientMode() {
+        isAmbientActive = false
+        ambientOverlay.animate().alpha(0f).setDuration(300).withEndAction {
+            ambientOverlay.visibility = View.GONE
+        }.start()
+    }
+
+    private fun cycleAmbientPhoto() {
+        if (!isAmbientActive) return
+        thread {
+            try {
+                val conn = URL("https://picsum.photos").openConnection() as HttpURLConnection
+                conn.instanceFollowRedirects = true
+                val bmp = BitmapFactory.decodeStream(conn.inputStream)
+                if (bmp != null && isAmbientActive) {
+                    handler.post { ambientImage.setImageBitmap(bmp) }
+                }
+            } catch (_: Exception) {}
+        }
+        handler.postDelayed({ if (isAmbientActive) cycleAmbientPhoto() }, 25_000)
+    }
+
+    private fun startBackgroundLoops() {
+        val weatherRunnable = object : Runnable {
+            override fun run() {
+                fetchUfaWeather()
+                handler.postDelayed(this, 30 * 60 * 1000L)
+            }
+        }
+        handler.post(weatherRunnable)
+
+        val idleCheck = object : Runnable {
+            override fun run() {
+                if (!isAmbientActive && System.currentTimeMillis() - lastActivityTime > 180_000L) {
+                    showAmbientMode()
+                }
+                handler.postDelayed(this, 10_000L)
+            }
+        }
+        handler.postDelayed(idleCheck, 15_000L)
+    }
+
+    private fun fetchUfaWeather() {
+        thread {
+            try {
+                val url = URL("https://open-meteo.com")
+                val json = JSONObject(url.readText())
+                val temp = json.getJSONObject("current_weather").getDouble("temperature")
+                val sign = if (temp > 0) "+" else ""
+                handler.post {
+                    weatherText.text = if (lang == "ru") "🌡 Уфа: $sign${temp.toInt()}°C" else "🌡 Ufa: $sign${temp.toInt()}°C"
+                }
+            } catch (_: Exception) {
+                handler.post {
+                    weatherText.text = if (lang == "ru") "🌡 Уфа: нет сети" else "🌡 Ufa: offline"
+                }
+            }
+        }
+    }
+
+    private fun updateDynamicTexts() {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        greetingText.text = if (lang == "ru") {
+            when (hour) {
+                in 5..11 -> "Доброе утро"
+                in 12..17 -> "Добрый день"
+                in 18..22 -> "Добрый вечер"
+                else -> "Доброй ночи"
+            }
+        } else {
+            when (hour) {
+                in 5..11 -> "Good Morning"
+                in 12..17 -> "Good Afternoon"
+                in 18..22 -> "Good Evening"п
+                else -> "Good Night"
+            }
+        }
+    }
+
+    private fun loadUserSlots(): List<AppSlot> {
+        val raw = prefs.getString("custom_slots", null) ?: return defaultSlots
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                AppSlot(o.getString("ru"), o.getString("en"), o.getString("pkg"), o.getString("type"))
+            }
+        } catch (_: Exception) {
+            defaultSlots
+        }
+    }
+
+    private fun saveCustomSlot(index: Int, newSlot: AppSlot) {
+        val list = loadUserSlots().toMutableList()
+        if (index in list.indices) list[index] = newSlot
+        val arr = JSONArray()
+        list.forEach { s ->
+            arr.put(JSONObject().apply {
+                put("ru", s.titleRu)
+                put("en", s.titleEn)
+                put("pkg", s.pkg)
+                put("type", s.actionType)
+            })
+        }
+        prefs.edit().putString("custom_slots", arr.toString()).apply()
+    }
+    private fun getAppIconForSlot(slot: AppSlot) = try {
+        if (slot.pkg.isNotBlank()) packageManager.getApplicationIcon(slot.pkg) else null
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun applyTextColorRecursive(v: View, color: Int) {
+        if (v is TextView) v.setTextColor(color)
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) applyTextColorRecursive(v.getChildAt(i), color)
+        }
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    override fun onBackPressed() {
+        if (modalOverlay.visibility == View.VISIBLE) closeModal()
+    }
+
+    inner class BubbleBackgroundView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var phase = 0f
+        private var colors = intArrayOf(
+            Color.parseColor("#33F472B6"),
+            Color.parseColor("#26C084FC"),
+            Color.parseColor("#22FB7185")
+        )
+
+        private val animator = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+            duration = 14000L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                phase = it.animatedValue as Float
+                invalidate()
+            }
+        }
+
+        init {
+            animator.start()
+        }
+
+        fun setPalette(mode: Int) {
+            colors = when (mode) {
+                0 -> intArrayOf(Color.parseColor("#38F472B6"), Color.parseColor("#2AC084FC"), Color.parseColor("#24FDA4AF"))
+                1 -> intArrayOf(Color.parseColor("#3338BDF8"), Color.parseColor("#26818CF8"), Color.parseColor("#222DD4BF"))
+                else -> intArrayOf(Color.parseColor("#44F472B6"), Color.parseColor("#3338BDF8"), Color.parseColor("#33C084FC"))
+            }
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w == 0f || h == 0f) return
+
+            drawOrb(canvas, w * 0.22f + sin(phase) * 45f, h * 0.30f + sin(phase * 0.8f) * 30f, h * 0.28f, colors[0])
+            drawOrb(canvas, w * 0.78f - sin(phase) * 50f, h * 0.35f + sin(phase * 1.1f) * 35f, h * 0.32f, colors[1])
+            drawOrb(canvas, w * 0.50f + sin(phase * 0.7f) * 60f, h * 0.75f - sin(phase) * 25f, h * 0.26f, colors[2])
+        }
+
+        private fun drawOrb(canvas: Canvas, cx: Float, cy: Float, radius: Float, color: Int) {
+            paint.shader = RadialGradient(cx, cy, radius, color, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, radius, paint)
+        }
+    }
+}
+
 
