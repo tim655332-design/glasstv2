@@ -845,7 +845,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-
     private fun showAmbientMode() {
         if (isAmbientActive || modalOverlay.visibility == View.VISIBLE) return
         isAmbientActive = true
