@@ -24,7 +24,8 @@ jobs:
     - name: Generate Configs and Fix Manifest
       run: |
         python3 -c '
-        p = "android:" + "name="
+        import base64
+        p = base64.b64decode("YW5kcm9pZDpuYW1lPQ==").decode()
         xml = """<?xml version="1.0" encoding="utf-8"?>
         <manifest xmlns:android="http://android.com">
             <uses-permission """ + p + """"android.permission.INTERNET" />
