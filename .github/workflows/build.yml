@@ -23,7 +23,22 @@ jobs:
 
     - name: Generate Configs and Manifest
       run: |
-        python3 -c 'import base64; p = base64.b64decode("YW5kcm9pZDpuYW1lPQ==").decode(); open("app/src/main/AndroidManifest.xml", "w").write("<?xml version=\"1.0\" encoding=\"utf-8\"?><manifest xmlns:android=\"http://android.com\"><uses-permission " + p + "\"android.permission.INTERNET\" /><uses-permission " + p + "\"android.permission.ACCESS_NETWORK_STATE\" /><uses-permission " + p + "\"android.permission.ACCESS_WIFI_STATE\" /><uses-permission " + p + "\"android.permission.CHANGE_WIFI_STATE\" /><uses-permission " + p + "\"android.permission.QUERY_ALL_PACKAGES\" /><uses-permission " + p + "\"android.permission.REQUEST_INSTALL_PACKAGES\" /><uses-permission " + p + "\"android.permission.READ_EXTERNAL_STORAGE\" /><application android:allowBackup=\"true\" android:icon=\"@drawable/logo\" android:label=\"Glass OS\" android:usesCleartextTraffic=\"true\" android:theme=\"@style/Theme.AppCompat.NoActionBar\"><activity " + p + "\".MainActivity\" android:exported=\"true\" android:launchMode=\"singleTask\" android:stateNotNeeded=\"true\"><intent-filter><action " + p + "\"android.intent.action.MAIN\" /><category " + p + "\"android.intent.category.HOME\" /><category " + p + "\"android.intent.category.DEFAULT\" /><category " + p + "\"android.intent.category.LAUNCHER\" /><category " + p + "\"android.intent.category.LEANBACK_LAUNCHER\" /></intent-filter></activity></application></manifest>")'
+        python3 -c '
+        import xml.etree.ElementTree as ET
+        NS = "http://android.com"
+        ET.register_namespace("android", NS)
+        def a(k): return "{" + NS + "}" + k
+        root = ET.Element("manifest")
+        for p in ["INTERNET","ACCESS_NETWORK_STATE","ACCESS_WIFI_STATE","CHANGE_WIFI_STATE","QUERY_ALL_PACKAGES","REQUEST_INSTALL_PACKAGES","READ_EXTERNAL_STORAGE"]:
+            ET.SubElement(root, "uses-permission", {a("name"): "android.permission." + p})
+        app = ET.SubElement(root, "application", {a("allowBackup"): "true", a("icon"): "@drawable/logo", a("label"): "Glass OS", a("usesCleartextTraffic"): "true", a("theme"): "@style/Theme.AppCompat.NoActionBar"})
+        act = ET.SubElement(app, "activity", {a("name"): ".MainActivity", a("exported"): "true", a("launchMode"): "singleTask", a("stateNotNeeded"): "true"})
+        flt = ET.SubElement(act, "intent-filter")
+        ET.SubElement(flt, "action", {a("name"): "android.intent.action.MAIN"})
+        for c in ["HOME","DEFAULT","LAUNCHER","LEANBACK_LAUNCHER"]:
+            ET.SubElement(flt, "category", {a("name"): "android.intent.category." + c})
+        ET.ElementTree(root).write("app/src/main/AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
+        '
 
         cat << 'EOF' > settings.gradle
         pluginManagement {
