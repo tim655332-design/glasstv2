@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var wifiBadge: TextView
 
     private val handler = Handler(Looper.getMainLooper())
-    private var themeMode = 0 // 0 = Pearl Pink (Default), 1 = Dark Midnight, 2 = Light Frost
+    private var themeMode = 0
     private var lang = "ru"
     private var bubblesEnabled = true
     private var lastActivityTime = System.currentTimeMillis()
@@ -66,7 +66,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Глобальный ловец ошибок (защита от черного экрана)
         Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
             Log.e("GlassOS_Crash", "Uncaught error", throwable)
             handler.post { showCrashRecoveryDialog(throwable.message ?: "Unknown system error") }
@@ -107,24 +106,20 @@ class MainActivity : AppCompatActivity() {
     private fun buildBaseUI() {
         rootLayout = FrameLayout(this)
 
-        // 1. Фон-обои
         wallpaperView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             alpha = 0f
         }
         rootLayout.addView(wallpaperView, FrameLayout.LayoutParams(-1, -1))
 
-        // 2. Живые плавающие стеклянные пузыри
         bubbleBgView = BubbleBackgroundView(this)
         rootLayout.addView(bubbleBgView, FrameLayout.LayoutParams(-1, -1))
 
-        // 3. Основной рабочий стол
         desktopLayer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(36), dp(24), dp(36), dp(24))
         }
 
-        // Верхняя панель: слева Погода, справа Минималистик-иконки
         val topBar = RelativeLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
         }
@@ -142,7 +137,6 @@ class MainActivity : AppCompatActivity() {
         leftInfo.addView(weatherText)
         topBar.addView(leftInfo)
 
-        // Правый блок минималистик-иконок
         val rightIcons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -173,7 +167,6 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(rightIcons)
         desktopLayer.addView(topBar)
 
-        // Центральный блок: Приветствие + Крупные часы + Дата
         val centerBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -208,7 +201,6 @@ class MainActivity : AppCompatActivity() {
         centerBox.addView(dateClock)
         desktopLayer.addView(centerBox)
 
-        // Нижний плавный стеклянный хотбар (Dock)
         val dockWrapper = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
         }
@@ -224,7 +216,6 @@ class MainActivity : AppCompatActivity() {
 
         rootLayout.addView(desktopLayer, FrameLayout.LayoutParams(-1, -1))
 
-        // 4. Слой стеклянных модальных окон (Wi-Fi, Установщик, Все программы, Приветствие)
         modalOverlay = FrameLayout(this).apply {
             visibility = View.GONE
             setBackgroundColor(Color.parseColor("#99080510"))
@@ -233,7 +224,6 @@ class MainActivity : AppCompatActivity() {
         }
         rootLayout.addView(modalOverlay, FrameLayout.LayoutParams(-1, -1))
 
-        // 5. Слой фото-заставки (Ambient Mode)
         ambientOverlay = FrameLayout(this).apply {
             visibility = View.GONE
             setBackgroundColor(Color.BLACK)
@@ -268,3 +258,21 @@ class MainActivity : AppCompatActivity() {
             isClickable = true
             setPadding(dp(12), dp(8), dp(12), dp(8))
             val lp = LinearLayout.LayoutParams(-2, -2)
+            lp.setMargins(dp(6), 0, 0, 0)
+            layoutParams = lp
+            attachSpringFocus(this, 1.12f)
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun rebuildDock() {
+        dockContainer.removeAllViews()
+        val slots = loadUserSlots()
+
+        slots.forEachIndexed { index, slot ->
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isFocusable = true
+                isClickable = true
+                setPadding(dp(14), dp(10), dp(14), dp(10))
