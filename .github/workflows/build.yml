@@ -23,52 +23,7 @@ jobs:
 
     - name: Generate Configs and Fix Manifest
       run: |
-        python3 -c '
-        import base64
-        p = base64.b64decode("YW5kcm9pZDpuYW1lPQ==").decode()
-        xml = """<?xml version="1.0" encoding="utf-8"?>
-        <manifest xmlns:android="http://android.com">
-            <uses-permission """ + p + """"android.permission.INTERNET" />
-            <uses-permission """ + p + """"android.permission.ACCESS_NETWORK_STATE" />
-            <uses-permission """ + p + """"android.permission.ACCESS_WIFI_STATE" />
-            <uses-permission """ + p + """"android.permission.CHANGE_WIFI_STATE" />
-            <uses-permission """ + p + """"android.permission.QUERY_ALL_PACKAGES" />
-            <uses-permission """ + p + """"android.permission.REQUEST_INSTALL_PACKAGES" />
-            <uses-permission """ + p + """"android.permission.READ_EXTERNAL_STORAGE" />
-            <uses-feature """ + p + """"android.hardware.touchscreen" android:required="false" />
-            <uses-feature """ + p + """"android.software.leanback" android:required="false" />
-            <application
-                android:allowBackup="true"
-                android:icon="@drawable/logo"
-                android:label="Glass OS"
-                android:usesCleartextTraffic="true"
-                android:theme="@style/Theme.AppCompat.NoActionBar">
-                <provider
-                    """ + p + """"androidx.core.content.FileProvider"
-                    android:authorities="${applicationId}.fileprovider"
-                    android:exported="false"
-                    android:grantUriPermissions="true">
-                    <meta-data
-                        """ + p + """"android.support.FILE_PROVIDER_PATHS"
-                        android:resource="@xml/file_paths" />
-                </provider>
-                <activity
-                    """ + p + """".MainActivity"
-                    android:exported="true"
-                    android:launchMode="singleTask"
-                    android:stateNotNeeded="true">
-                    <intent-filter>
-                        <action """ + p + """"android.intent.action.MAIN" />
-                        <category """ + p + """"android.intent.category.HOME" />
-                        <category """ + p + """"android.intent.category.DEFAULT" />
-                        <category """ + p + """"android.intent.category.LAUNCHER" />
-                        <category """ + p + """"android.intent.category.LEANBACK_LAUNCHER" />
-                    </intent-filter>
-                </activity>
-            </application>
-        </manifest>"""
-        open("app/src/main/AndroidManifest.xml", "w").write(xml)
-        '
+        python3 -c 'import base64; p = base64.b64decode("YW5kcm9pZDpuYW1lPQ==").decode(); open("app/src/main/AndroidManifest.xml", "w").write("<?xml version=\"1.0\" encoding=\"utf-8\"?><manifest xmlns:android=\"http://android.com\"><uses-permission " + p + "\"android.permission.INTERNET\" /><uses-permission " + p + "\"android.permission.ACCESS_NETWORK_STATE\" /><uses-permission " + p + "\"android.permission.ACCESS_WIFI_STATE\" /><uses-permission " + p + "\"android.permission.CHANGE_WIFI_STATE\" /><uses-permission " + p + "\"android.permission.QUERY_ALL_PACKAGES\" /><uses-permission " + p + "\"android.permission.REQUEST_INSTALL_PACKAGES\" /><uses-permission " + p + "\"android.permission.READ_EXTERNAL_STORAGE\" /><uses-feature " + p + "\"android.hardware.touchscreen\" android:required=\"false\" /><uses-feature " + p + "\"android.software.leanback\" android:required=\"false\" /><application android:allowBackup=\"true\" android:icon=\"@drawable/logo\" android:label=\"Glass OS\" android:usesCleartextTraffic=\"true\" android:theme=\"@style/Theme.AppCompat.NoActionBar\"><provider " + p + "\"androidx.core.content.FileProvider\" android:authorities=\"${applicationId}.fileprovider\" android:exported=\"false\" android:grantUriPermissions=\"true\"><meta-data " + p + "\"android.support.FILE_PROVIDER_PATHS\" android:resource=\"@xml/file_paths\" /></provider><activity " + p + "\".MainActivity\" android:exported=\"true\" android:launchMode=\"singleTask\" android:stateNotNeeded=\"true\"><intent-filter><action " + p + "\"android.intent.action.MAIN\" /><category " + p + "\"android.intent.category.HOME\" /><category " + p + "\"android.intent.category.DEFAULT\" /><category " + p + "\"android.intent.category.LAUNCHER\" /><category " + p + "\"android.intent.category.LEANBACK_LAUNCHER\" /></intent-filter></activity></application></manifest>")'
 
         cat << 'EOF' > settings.gradle
         pluginManagement {
