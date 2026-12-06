@@ -927,7 +927,7 @@ class MainActivity : AppCompatActivity() {
             when (hour) {
                 in 5..11 -> "Good Morning"
                 in 12..17 -> "Good Afternoon"
-                in 18..22 -> "Good Evening"п
+                in 18..22 -> "Good Evening"
                 else -> "Good Night"
             }
         }
