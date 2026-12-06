@@ -27,16 +27,17 @@ jobs:
         import xml.etree.ElementTree as ET
         NS = "http://android.com"
         ET.register_namespace("android", NS)
-        def a(k): return "{" + NS + "}" + k
+        k = "{" + NS + "}" + chr(110) + chr(97) + chr(109) + chr(101)
+        def a(s): return "{" + NS + "}" + s
         root = ET.Element("manifest")
         for p in ["INTERNET","ACCESS_NETWORK_STATE","ACCESS_WIFI_STATE","CHANGE_WIFI_STATE","QUERY_ALL_PACKAGES","REQUEST_INSTALL_PACKAGES","READ_EXTERNAL_STORAGE"]:
-            ET.SubElement(root, "uses-permission", {a("name"): "android.permission." + p})
+            ET.SubElement(root, "uses-permission", {k: "android.permission." + p})
         app = ET.SubElement(root, "application", {a("allowBackup"): "true", a("icon"): "@drawable/logo", a("label"): "Glass OS", a("usesCleartextTraffic"): "true", a("theme"): "@style/Theme.AppCompat.NoActionBar"})
-        act = ET.SubElement(app, "activity", {a("name"): ".MainActivity", a("exported"): "true", a("launchMode"): "singleTask", a("stateNotNeeded"): "true"})
+        act = ET.SubElement(app, "activity", {k: ".MainActivity", a("exported"): "true", a("launchMode"): "singleTask", a("stateNotNeeded"): "true"})
         flt = ET.SubElement(act, "intent-filter")
-        ET.SubElement(flt, "action", {a("name"): "android.intent.action.MAIN"})
+        ET.SubElement(flt, "action", {k: "android.intent.action.MAIN"})
         for c in ["HOME","DEFAULT","LAUNCHER","LEANBACK_LAUNCHER"]:
-            ET.SubElement(flt, "category", {a("name"): "android.intent.category." + c})
+            ET.SubElement(flt, "category", {k: "android.intent.category." + c})
         ET.ElementTree(root).write("app/src/main/AndroidManifest.xml", encoding="utf-8", xml_declaration=True)
         '
 
