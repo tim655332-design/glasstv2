@@ -1029,6 +1029,6 @@ class MainActivity : AppCompatActivity() {
             canvas.drawCircle(cx, cy, radius, paint)
         }
     }
-
+}
 
 
