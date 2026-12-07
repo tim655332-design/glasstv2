@@ -20,7 +20,7 @@ object GlassDialogs {
         val hdr = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         hdr.addView(TextView(act).apply { text = if (isRu) "Настройки Glass OS" else "Glass OS Settings"; textSize = 19f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
         hdr.addView(TextView(act).apply { text = runCatching { GlassNetHelper.getRamText(act, isRu) }.getOrElse { "" }; textSize = 13f; setTextColor(Color.parseColor("#B3FFFFFF")); setPadding(0, 0, (12 * d).toInt(), 0) })
-        hdr.addView(chip(act, d, "✕") { close(root, dim) }); card.addView(hdr)
+        hdr.addView(chip(act, d, "X") { close(root, dim) }); card.addView(hdr)
 
         val wpNames = GlassWallpaperView.names(isRu)
         val wpBar = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = GlassUiKit.glassBg(18f, d, false); setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt()); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (12 * d).toInt(); bottomMargin = (10 * d).toInt() } }
@@ -72,8 +72,10 @@ object GlassDialogs {
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).filter { it.activityInfo.packageName != act.packageName }.sortedBy { it.loadLabel(pm).toString().lowercase() }
         val dim = FrameLayout(act).apply { setBackgroundColor(Color.parseColor("#AA040814")); alpha = 0f; setOnClickListener { close(root, this) } }
         val card = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; background = GlassUiKit.glassBg(26f, d); setPadding((22 * d).toInt(), (18 * d).toInt(), (22 * d).toInt(), (18 * d).toInt()); isClickable = true }
-        card.addView(TextView(act).apply { text = if (isRu) "Выберите приложение" else "Select App"; textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
+        val hdr = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        hdr.addView(TextView(act).apply { text = if (isRu) "Выберите приложение" else "Select App"; textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        hdr.addView(chip(act, d, "X") { close(root, dim) }); card.addView(hdr)
+        val scroll = ScrollView(act).apply { layoutParams = LinearLayout.LayoutParams(-1, (320 * d).toInt()).apply { topMargin = (10 * d).toInt() } }
         val list = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         apps.forEach { info ->
             val pkg = info.activityInfo.packageName
-            val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt()); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() }; GlassTvStyle.applyTvFocus(this, 14); setOnClickListener { close(root, dim); onPick(pkg) } }
