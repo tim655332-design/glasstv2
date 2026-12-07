@@ -29,7 +29,7 @@ object GlassHelloView {
         if (isFirst) {
             var prog = 0f
             val strokeView = object : View(activity) {
-                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4.5f * d; strokeCap = Paint.Cap.ROUND; color = Color.WHITE; setShadowLayer(14f, 0f, 0f, Color.parseColor("#AAFFFFFF")) }
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4.5f * d; strokeCap = Paint.Cap.ROUND; color = Color.WHITE }
                 val path = Path().apply {
                     moveTo(60 * d, 90 * d); cubicTo(60 * d, 20 * d, 130 * d, 20 * d, 110 * d, 85 * d)
                     cubicTo(95 * d, 125 * d, 150 * d, 45 * d, 180 * d, 75 * d); cubicTo(205 * d, 100 * d, 235 * d, 40 * d, 260 * d, 75 * d)
@@ -48,7 +48,7 @@ object GlassHelloView {
                     text = label; textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
                     setPadding((28 * d).toInt(), (12 * d).toInt(), (28 * d).toInt(), (12 * d).toInt())
                     layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (16 * d).toInt() }
-                    GlassTvStyle.applyTvFocus(this, 24f, 1.08f)
+                    GlassTvStyle.applyTvFocus(this, 24, 1.08f)
                     setOnClickListener {
                         prefs.edit().putBoolean("is_ru", ru).putBoolean("welcomed_v4", true).apply()
                         screen.animate().alpha(0f).setDuration(450L).setInterpolator(GlassIcons.smoothCurve).withEndAction { root.removeView(screen); onReady(ru) }.start()
