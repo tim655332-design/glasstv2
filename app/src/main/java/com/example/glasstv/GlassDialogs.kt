@@ -21,8 +21,9 @@ object GlassDialogs {
             orientation = LinearLayout.VERTICAL; background = GlassUiKit.glassBg(26f, d)
             setPadding((24 * d).toInt(), (18 * d).toInt(), (24 * d).toInt(), (18 * d).toInt())
         }
+        val ramTxt = runCatching { GlassNetHelper.getRamText(act, isRu) }.getOrElse { "" }
         card.addView(TextView(act).apply {
-            text = if (isRu) "Настройки Glass OS 4.0  •  ${GlassNetHelper.getRamText(act, isRu)}" else "Glass OS 4.0 Settings  •  ${GlassNetHelper.getRamText(act, isRu)}"
+            text = if (isRu) "Настройки Glass OS  •  $ramTxt" else "Glass OS Settings  •  $ramTxt"
             textSize = 17f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
         })
 
@@ -67,9 +68,10 @@ object GlassDialogs {
             tv.text = "${if (isRu) "Авто-ночь (23:00–06:00):" else "Auto-Night:"} ${if (v) "ВКЛ" else "ВЫКЛ"}"
             runCatching { onApplyState() }
         }
-        addRow(GlassIcons.Type.WIFI, "${if (isRu) "Сеть:" else "Network:"} ${GlassNetHelper.getNetStatus(act, isRu)}") { GlassNetHelper.openSystemWifi(act) }
+        val netTxt = runCatching { GlassNetHelper.getNetStatus(act, isRu) }.getOrElse { if (isRu) "Настройки сети" else "Network" }
+        addRow(GlassIcons.Type.WIFI, "${if (isRu) "Сеть:" else "Network:"} $netTxt") { GlassNetHelper.openSystemWifi(act) }
         addRow(GlassIcons.Type.BLUETOOTH, "Bluetooth") { GlassNetHelper.openSystemBt(act) }
-        addRow(GlassIcons.Type.RAM, if (isRu) "Очистить ОЗУ" else "Clean RAM") { System.gc(); GlassUiKit.showToast(act, root, GlassNetHelper.getRamText(act, isRu), GlassIcons.Type.RAM) }
+        addRow(GlassIcons.Type.RAM, if (isRu) "Очистить ОЗУ" else "Clean RAM") { System.gc(); GlassUiKit.showToast(act, root, runCatching { GlassNetHelper.getRamText(act, isRu) }.getOrElse { "OK" }, GlassIcons.Type.RAM) }
         addRow(GlassIcons.Type.APK, if (isRu) "Установщик APK (Download)" else "APK Installer") { GlassNetHelper.openApkFolder(act) }
         addRow(GlassIcons.Type.SOUND, "${if (isRu) "Звук пульта:" else "UI Sound:"} ${if (prefs.getBoolean("sound_on", true)) "ВКЛ" else "ВЫКЛ"}") { tv ->
             val v = !prefs.getBoolean("sound_on", true); prefs.edit().putBoolean("sound_on", v).apply()
