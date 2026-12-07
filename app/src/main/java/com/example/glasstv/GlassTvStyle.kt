@@ -42,8 +42,7 @@ object GlassTvStyle {
         val focusFill = createGlassDrawable(focusedFill, Color.TRANSPARENT, 0, radiusDp, d)
         var angle = 0f
         val glintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.4f * d }
-        val rect = RectF()
-        val m = Matrix()
+        val rect = RectF(); val m = Matrix()
         val cols = intArrayOf(0x30FFFFFF, 0xF5FFFFFF.toInt(), glowColor, 0x30FFFFFF)
 
         val glintLayer = object : Drawable() {
@@ -67,15 +66,18 @@ object GlassTvStyle {
         val focusBg = LayerDrawable(arrayOf(focusFill, glintLayer))
         view.background = normalBg
 
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) { anim.cancel() }
+        })
+
         view.setOnFocusChangeListener { v, hasFocus ->
             if (hasFocus) {
                 v.background = focusBg; if (!anim.isStarted) anim.start()
-                v.animate().scaleX(scaleUp).scaleY(scaleUp).translationZ(16f * d)
-                    .setDuration(220L).setInterpolator(GlassIcons.smoothCurve).start()
+                v.animate().scaleX(scaleUp).scaleY(scaleUp).translationZ(16f * d).setDuration(220L).setInterpolator(GlassIcons.smoothCurve).start()
             } else {
                 anim.cancel(); v.background = normalBg
-                v.animate().scaleX(1f).scaleY(1f).translationZ(0f)
-                    .setDuration(200L).setInterpolator(GlassIcons.smoothCurve).start()
+                v.animate().scaleX(1f).scaleY(1f).translationZ(0f).setDuration(200L).setInterpolator(GlassIcons.smoothCurve).start()
             }
         }
         view.setOnKeyListener { v, code, e ->
