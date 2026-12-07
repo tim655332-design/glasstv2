@@ -23,6 +23,8 @@ class MainActivity : Activity() {
     private lateinit var clockTv: TextView
     private lateinit var ambientClockTv: TextView
     private lateinit var weatherTv: TextView
+    private lateinit var wPill: LinearLayout
+    private lateinit var dock: LinearLayout
     private val h = Handler(Looper.getMainLooper())
     private var tzId = "Asia/Yekaterinburg"
     private var isAmbient = false
@@ -38,31 +40,35 @@ class MainActivity : Activity() {
         wp = GlassWallpaperView(this).apply { mode = prefs.getInt("wp_mode", 0) }
         root.addView(wp, FrameLayout.LayoutParams(-1, -1))
 
-        uiLayer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((32 * d).toInt(), (22 * d).toInt(), (32 * d).toInt(), (22 * d).toInt()) }
+        uiLayer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((28 * d).toInt(), (18 * d).toInt(), (28 * d).toInt(), (18 * d).toInt()) }
         val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val logo = ImageView(this).apply { setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP; layoutParams = LinearLayout.LayoutParams((38 * d).toInt(), (38 * d).toInt()); background = GlassUiKit.glassBg(11f, d, false); clipToOutline = true }
+        val logo = ImageView(this).apply { setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP; layoutParams = LinearLayout.LayoutParams((36 * d).toInt(), (36 * d).toInt()); background = GlassUiKit.glassBg(11f, d, false); clipToOutline = true }
         topBar.addView(logo)
-        topBar.addView(TextView(this).apply { text = "Glass OS"; textSize = 20f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding((12 * d).toInt(), 0, 0, 0); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        topBar.addView(TextView(this).apply { text = "Glass OS"; textSize = 19f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding((10 * d).toInt(), 0, 0, 0); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
 
-        topBar.addView(GlassUiKit.createClockDial(this, 42f, tzId))
-        clockTv = TextView(this).apply { textSize = 26f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.END; setPadding((12 * d).toInt(), 0, (16 * d).toInt(), 0) }
+        topBar.addView(GlassUiKit.createClockDial(this, 38f, tzId))
+        clockTv = TextView(this).apply { textSize = 22f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.END; setPadding((10 * d).toInt(), 0, (12 * d).toInt(), 0) }
         topBar.addView(clockTv)
 
-        val gearBtn = FrameLayout(this).apply { setPadding((10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt()); GlassTvStyle.applyTvFocus(this, 18); setOnClickListener { openMenu() } }
-        gearBtn.addView(GlassIcons.create(this, GlassIcons.Type.GEAR, 24f))
+        val gearBtn = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams((44 * d).toInt(), (44 * d).toInt())
+            GlassTvStyle.applyTvFocus(this, 16)
+            setOnClickListener { openMenu() }
+        }
+        gearBtn.addView(GlassIcons.create(this, GlassIcons.Type.GEAR, 24f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         topBar.addView(gearBtn)
         uiLayer.addView(topBar, LinearLayout.LayoutParams(-1, -2))
 
         uiLayer.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
         val bottomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
-        val wPill = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = GlassUiKit.glassBg(18f, d); setPadding((14 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt()) }
+        wPill = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding((14 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt()) }
         wPill.addView(GlassIcons.create(this, GlassIcons.Type.WEATHER, 18f))
         weatherTv = TextView(this).apply { text = if (isRu) "Загрузка..." else "Loading..."; textSize = 14f; setTextColor(Color.WHITE); setPadding((8 * d).toInt(), 0, 0, 0) }
         wPill.addView(weatherTv)
         bottomRow.addView(wPill)
 
         bottomRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = GlassUiKit.glassBg(24f, d); setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt()) }
+        dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding((10 * d).toInt(), (8 * d).toInt(), (10 * d).toInt(), (8 * d).toInt()) }
         buildDock(dock, d, isRu)
         bottomRow.addView(dock)
         bottomRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
@@ -75,49 +81,59 @@ class MainActivity : Activity() {
         root.addView(ambientLayer, FrameLayout.LayoutParams(-1, -1))
 
         setContentView(root)
+        applyThemeState(d)
         GlassHelloView.attach(this, root, prefs, tzId) { ru ->
-            GlassNetHelper.syncLocationAndWeather(prefs, ru) { wTxt, tz -> runOnUiThread { weatherTv.text = wTxt; tzId = tz; applyNightState() } }
+            GlassNetHelper.syncLocationAndWeather(prefs, ru) { wTxt, tz -> runOnUiThread { weatherTv.text = wTxt; tzId = tz; applyThemeState(d) } }
+            gearBtn.requestFocus()
             resetIdle()
         }
-        startClockLoop()
+        startClockLoop(d)
     }
 
     private fun buildDock(dock: LinearLayout, d: Float, isRu: Boolean) {
         dock.removeAllViews()
         for (i in 0 until 6) {
             val pkg = prefs.getString("slot_$i", null)
-            val slot = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams((54 * d).toInt(), (54 * d).toInt()).apply { marginEnd = (8 * d).toInt() }; GlassTvStyle.applyTvFocus(this, 16) }
+            val slot = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams((50 * d).toInt(), (50 * d).toInt()).apply { marginEnd = (6 * d).toInt() }; GlassTvStyle.applyTvFocus(this, 14) }
             val info = pkg?.let { runCatching { packageManager.getApplicationInfo(it, 0) }.getOrNull() }
             if (info != null) {
-                slot.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)); scaleType = ImageView.ScaleType.FIT_CENTER; setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt()) })
+                slot.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)); scaleType = ImageView.ScaleType.FIT_CENTER; setPadding((7 * d).toInt(), (7 * d).toInt(), (7 * d).toInt(), (7 * d).toInt()) })
                 slot.setOnClickListener { GlassUiKit.playClick(this, prefs.getBoolean("sound_on", true)); packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) } }
             } else {
-                slot.addView(GlassIcons.create(this, GlassIcons.Type.PLUS, 22f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+                slot.addView(GlassIcons.create(this, GlassIcons.Type.PLUS, 20f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
                 slot.setOnClickListener { GlassDialogs.openApps(this, root, isRu) { p -> prefs.edit().putString("slot_$i", p).apply(); buildDock(dock, d, isRu) } }
             }
             slot.setOnLongClickListener { GlassDialogs.openApps(this, root, isRu) { p -> prefs.edit().putString("slot_$i", p).apply(); buildDock(dock, d, isRu) }; true }
             dock.addView(slot)
         }
-               val allBtn = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams((54 * d).toInt(), (54 * d).toInt()); GlassTvStyle.applyTvFocus(this, 16); setOnClickListener { GlassDialogs.openApps(this@MainActivity, root, isRu) { p -> packageManager.getLaunchIntentForPackage(p)?.let { startActivity(it) } } } }
-        allBtn.addView(GlassIcons.create(this, GlassIcons.Type.APPS, 22f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        val allBtn = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams((50 * d).toInt(), (50 * d).toInt()); GlassTvStyle.applyTvFocus(this, 14); setOnClickListener { GlassDialogs.openApps(this@MainActivity, root, isRu) { p -> packageManager.getLaunchIntentForPackage(p)?.let { startActivity(it) } } } }
+        allBtn.addView(GlassIcons.create(this, GlassIcons.Type.APPS, 20f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         dock.addView(allBtn)
     }
 
-    private fun openMenu() = GlassDialogs.openSettings(this, root, prefs, wp, prefs.getBoolean("is_ru", true)) { applyNightState() }
+    private fun openMenu() = GlassDialogs.openSettings(this, root, prefs, wp, prefs.getBoolean("is_ru", true)) { applyThemeState(resources.displayMetrics.density) }
 
-    private fun applyNightState() {
+    private fun applyThemeState(d: Float) {
         val hr = Calendar.getInstance(TimeZone.getTimeZone(tzId)).get(Calendar.HOUR_OF_DAY)
         val autoNight = prefs.getBoolean("auto_night", true) && (hr >= 23 || hr < 6)
-        uiLayer.alpha = if (autoNight) 0.78f else 1f
+        val mode = if (autoNight) 0 else prefs.getInt("theme_mode", 0)
+        val pillColor = when (mode) {
+            1 -> Color.parseColor("#665C2B4A")
+            2 -> Color.parseColor("#55334155")
+            else -> Color.parseColor("#CC0F172A")
+        }
+        wPill.background = GlassUiKit.glassBg(18f, d).apply { setColor(pillColor) }
+        dock.background = GlassUiKit.glassBg(24f, d).apply { setColor(pillColor) }
+        uiLayer.alpha = if (autoNight) 0.80f else 1f
     }
 
-    private fun startClockLoop() {
+    private fun startClockLoop(d: Float) {
         val r = object : Runnable {
             override fun run() {
                 val tz = TimeZone.getTimeZone(tzId)
                 val tStr = SimpleDateFormat("HH:mm", Locale.getDefault()).apply { timeZone = tz }.format(Date())
                 val dStr = SimpleDateFormat("d MMM", Locale.getDefault()).apply { timeZone = tz }.format(Date())
-                clockTv.text = "$tStr\n$dStr"; ambientClockTv.text = tStr; applyNightState()
+                clockTv.text = "$tStr\n$dStr"; ambientClockTv.text = tStr; applyThemeState(d)
                 h.postDelayed(this, 10000L)
             }
         }; r.run()
