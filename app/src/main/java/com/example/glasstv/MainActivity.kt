@@ -125,5 +125,14 @@ class MainActivity : Activity() {
     }
 
     private fun resetIdle() { setAmbient(false); h.removeCallbacks(idleRun); h.postDelayed(idleRun, 180000L) }
-    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.action == KeyEvent.ACTION_DOWN) { if (isAmbient) { resetIdle(); return true }; resetIdle(); if (e.keyCode == KeyEvent.KEYCODE_BACK && root.childCount <= 3) { setAmbient(true); return true } }
+       override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            if (isAmbient) { resetIdle(); return true }
+            resetIdle()
+            if (e.keyCode == KeyEvent.KEYCODE_BACK && root.childCount <= 3) {
+                setAmbient(true); return true
+            }
+        }
+        return super.dispatchKeyEvent(e)
+    }
+}
