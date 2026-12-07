@@ -28,20 +28,31 @@ object GlassHelloView {
 
         if (isFirst) {
             var prog = 0f
+            val word = "Привет"
             val strokeView = object : View(activity) {
-                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4.5f * d; strokeCap = Paint.Cap.ROUND; color = Color.WHITE }
-                val path = Path().apply {
-                    moveTo(60 * d, 90 * d); cubicTo(60 * d, 20 * d, 130 * d, 20 * d, 110 * d, 85 * d)
-                    cubicTo(95 * d, 125 * d, 150 * d, 45 * d, 180 * d, 75 * d); cubicTo(205 * d, 100 * d, 235 * d, 40 * d, 260 * d, 75 * d)
-                    cubicTo(285 * d, 105 * d, 325 * d, 30 * d, 355 * d, 75 * d); cubicTo(375 * d, 105 * d, 415 * d, 65 * d, 450 * d, 65 * d)
+                val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.6f * d; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = Color.WHITE }
+                val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 86f * d; typeface = Typeface.create("cursive", Typeface.BOLD_ITALIC) }
+                val fullPath = Path().apply {
+                    val w = tp.measureText(word)
+                    tp.getTextPath(word, 0, word.length, (520 * d - w) / 2f, 105 * d, this)
                 }
-                val pm = PathMeasure(path, false); val dst = Path()
-                override fun onDraw(c: Canvas) { dst.reset(); pm.getSegment(0f, pm.length * prog, dst, true); c.drawPath(dst, p) }
-            }.apply { layoutParams = LinearLayout.LayoutParams((510 * d).toInt(), (140 * d).toInt()) }
+                val pm = PathMeasure(fullPath, false)
+                val dst = Path()
+                override fun onDraw(c: Canvas) {
+                    dst.reset()
+                    pm.setPath(fullPath, false)
+                    do {
+                        val len = pm.length
+                        val seg = len * prog
+                        if (seg > 0f) pm.getSegment(0f, seg, dst, true)
+                    } while (pm.nextContour())
+                    c.drawPath(dst, p)
+                }
+            }.apply { layoutParams = LinearLayout.LayoutParams((520 * d).toInt(), (140 * d).toInt()) }
             box.addView(strokeView)
 
-            val title = TextView(activity).apply { text = "Привет  •  hello"; textSize = 34f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER; alpha = 0f }
-            box.addView(title)
+            val sub = TextView(activity).apply { text = "hello  •  Glass OS"; textSize = 20f; setTextColor(Color.parseColor("#DDFFFFFF")); gravity = Gravity.CENTER; alpha = 0f }
+            box.addView(sub)
             val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; alpha = 0f; setPadding(0, (24 * d).toInt(), 0, 0) }
             listOf("Русский" to true, "English" to false).forEach { (label, ru) ->
                 val btn = TextView(activity).apply {
@@ -57,12 +68,12 @@ object GlassHelloView {
             }
             box.addView(row)
             ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 1600L; interpolator = GlassIcons.smoothCurve
-                addUpdateListener { prog = it.animatedValue as Float; strokeView.invalidate() }
+                duration = 2000L; interpolator = GlassIcons.smoothCurve
+                addUpdateListener { prog = it.animatedValue as Float; strokeView.postInvalidateOnAnimation() }
                 start()
             }
-            title.animate().alpha(1f).setStartDelay(900L).setDuration(600L).start()
-            row.animate().alpha(1f).setStartDelay(1200L).setDuration(600L).start()
+            sub.animate().alpha(1f).setStartDelay(1100L).setDuration(600L).start()
+            row.animate().alpha(1f).setStartDelay(1400L).setDuration(600L).start()
         } else {
             val hr = Calendar.getInstance(TimeZone.getTimeZone(tzId)).get(Calendar.HOUR_OF_DAY)
             val greet = when (hr) {
