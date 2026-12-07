@@ -32,6 +32,7 @@ class MainActivity : Activity() {
         val d = resources.displayMetrics.density; val isRu = prefs.getBoolean("is_ru", true)
 
         root = FrameLayout(this)
+        GlassDevMenu.installCrashGuard(this, root, prefs, isRu)
         val rareDrop = GlassWallpaperView.rollSecret()
         wp = GlassWallpaperView(this).apply { mode = if (rareDrop) 16 else prefs.getInt("wp_mode", 0) }
         root.addView(wp, FrameLayout.LayoutParams(-1, -1))
@@ -44,7 +45,7 @@ class MainActivity : Activity() {
         clockTv = TextView(this).apply { textSize = 30f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.END; setPadding((12*d).toInt(), 0, (16*d).toInt(), 0) }
         topBar.addView(clockTv)
 
-        val gearBtn = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams((46*d).toInt(), (46*d).toInt()); GlassTvStyle.applyTvFocus(this, 16); setOnClickListener { openMenu() } }
+        val gearBtn = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams((46*d).toInt(), (46*d).toInt()); GlassTvStyle.applyTvFocus(this, 16); setOnClickListener { openMenu() }; setOnLongClickListener { GlassDevMenu.open(this@MainActivity, root, prefs, wp, prefs.getBoolean("is_ru", true)) { setAmbient(true) }; true } }
         gearBtn.addView(GlassIcons.create(this, GlassIcons.Type.GEAR, 24f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         topBar.addView(gearBtn); uiLayer.addView(topBar, LinearLayout.LayoutParams(-1, -2)); uiLayer.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f))
 
