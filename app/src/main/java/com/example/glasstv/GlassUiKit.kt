@@ -3,6 +3,7 @@ package com.example.glasstv
 import android.app.Activity
 import android.content.Context
 import android.graphics.*
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.view.Gravity
 import android.view.View
@@ -13,6 +14,13 @@ import java.util.Calendar
 import java.util.TimeZone
 
 object GlassUiKit {
+
+    fun glassBg(radiusDp: Float, d: Float, dark: Boolean = true): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = radiusDp * d
+            setColor(if (dark) Color.parseColor("#CC141B2D") else Color.parseColor("#33FFFFFF"))
+            setStroke((1.2f * d).toInt(), Color.parseColor("#55FFFFFF"))
+        }
 
     fun playClick(ctx: Context, enabled: Boolean) {
         if (!enabled) return
@@ -54,8 +62,7 @@ object GlassUiKit {
             val pill = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding((18 * d).toInt(), (10 * d).toInt(), (20 * d).toInt(), (10 * d).toInt())
-                alpha = 0f; translationY = -40 * d
-                GlassTvStyle.applyGlassCard(this, radiusDp = 24f)
+                alpha = 0f; translationY = -40 * d; background = glassBg(24f, d)
             }
             pill.addView(GlassIcons.create(activity, iconType, 20f))
             pill.addView(TextView(activity).apply {
