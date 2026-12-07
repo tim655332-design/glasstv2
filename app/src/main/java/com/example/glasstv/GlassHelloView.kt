@@ -71,8 +71,7 @@ object GlassHelloView {
                 in 18..22 -> if (isRu) "Добрый вечер" else "Good evening"
                 else -> if (isRu) "Доброй ночи" else "Good night"
             }
-            val logo = ImageView(activity).apply { setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP; layoutParams = LinearLayout.LayoutParams((76 * d).toInt(), (76 * d).toInt()) }
-            GlassTvStyle.applyGlassCard(logo, 20f); logo.clipToOutline = true
+            val logo = ImageView(activity).apply { setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP; layoutParams = LinearLayout.LayoutParams((76 * d).toInt(), (76 * d).toInt()); background = GlassUiKit.glassBg(20f, d, false); clipToOutline = true }
             box.addView(logo)
             box.addView(TextView(activity).apply { text = greet; textSize = 36f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding(0, (16 * d).toInt(), 0, 0) })
             box.alpha = 0f; box.scaleX = 0.94f; box.scaleY = 0.94f
