@@ -41,7 +41,7 @@ object GlassNetHelper {
             }
 
             val wRes = runCatching {
-                val wUrl = "https://open-meteo.com"
+                               val wUrl = "https://open-meteo.com"
                 val wConn = (URL(wUrl).openConnection() as HttpURLConnection).apply { connectTimeout = 4000; readTimeout = 4000 }
                 val temp = JSONObject(wConn.inputStream.bufferedReader().readText())
                     .getJSONObject("current_weather").getDouble("temperature").toInt()
