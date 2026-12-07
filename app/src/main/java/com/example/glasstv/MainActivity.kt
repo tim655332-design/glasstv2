@@ -98,7 +98,7 @@ class MainActivity : Activity() {
             slot.setOnLongClickListener { GlassDialogs.openApps(this, root, isRu) { p -> prefs.edit().putString("slot_$i", p).apply(); buildDock(dock, d, isRu) }; true }
             dock.addView(slot)
         }
-        val allBtn = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams((54 * d).toInt(), (54 * d).toInt()); GlassTvStyle.applyTvFocus(this, 16); setOnClickListener { GlassDialogs.openApps(this, root, isRu) { p -> packageManager.getLaunchIntentForPackage(p)?.let { startActivity(it) } } } }
+               val allBtn = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams((54 * d).toInt(), (54 * d).toInt()); GlassTvStyle.applyTvFocus(this, 16); setOnClickListener { GlassDialogs.openApps(this@MainActivity, root, isRu) { p -> packageManager.getLaunchIntentForPackage(p)?.let { startActivity(it) } } } }
         allBtn.addView(GlassIcons.create(this, GlassIcons.Type.APPS, 22f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         dock.addView(allBtn)
     }
