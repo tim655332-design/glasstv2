@@ -31,13 +31,14 @@ object GlassIcons {
                 val cy = h / 2f
                 val r = w * 0.32f
                 when (type) {
-                    Type.GEAR -> {
-                        c.drawCircle(cx, cy, r * 0.55f, p)
-                        for (i in 0 until 8) {
-                            val a = Math.toRadians(i * 45.0)
+                                        Type.GEAR -> {
+                        c.drawCircle(cx, cy, r * 0.42f, p)
+                        c.drawCircle(cx, cy, r * 0.82f, p)
+                        for (i in 0 until 6) {
+                            val a = Math.toRadians(i * 60.0)
                             c.drawLine(
-                                (cx + Math.cos(a) * r * 0.78f).toFloat(), (cy + Math.sin(a) * r * 0.78f).toFloat(),
-                                (cx + Math.cos(a) * r * 1.15f).toFloat(), (cy + Math.sin(a) * r * 1.15f).toFloat(), p
+                                (cx + Math.cos(a) * r * 0.82f).toFloat(), (cy + Math.sin(a) * r * 0.82f).toFloat(),
+                                (cx + Math.cos(a) * r * 1.08f).toFloat(), (cy + Math.sin(a) * r * 1.08f).toFloat(), p
                             )
                         }
                     }
