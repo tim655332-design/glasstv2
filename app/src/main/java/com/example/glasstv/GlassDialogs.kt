@@ -19,17 +19,16 @@ object GlassDialogs {
         val dim = FrameLayout(act).apply { setBackgroundColor(Color.parseColor("#99040814")); alpha = 0f }
         val card = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL; background = GlassUiKit.glassBg(26f, d)
-            setPadding((24 * d).toInt(), (20 * d).toInt(), (24 * d).toInt(), (20 * d).toInt())
+            setPadding((24 * d).toInt(), (18 * d).toInt(), (24 * d).toInt(), (18 * d).toInt())
         }
-        val title = TextView(act).apply {
+        card.addView(TextView(act).apply {
             text = if (isRu) "Настройки Glass OS 4.0  •  ${GlassNetHelper.getRamText(act, isRu)}" else "Glass OS 4.0 Settings  •  ${GlassNetHelper.getRamText(act, isRu)}"
-            textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
-        }
-        card.addView(title)
+            textSize = 17f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
+        })
 
         val wpNames = GlassWallpaperView.names(isRu)
-        val wpRow = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (14 * d).toInt(), 0, (10 * d).toInt()) }
-        val wpLabel = TextView(act).apply { text = "${if (isRu) "Обои:" else "Wallpaper:"} ${wpNames[wp.mode]}"; textSize = 16f; setTextColor(Color.WHITE); setPadding((12 * d).toInt(), 0, (12 * d).toInt(), 0) }
+        val wpRow = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (12 * d).toInt(), 0, (8 * d).toInt()) }
+        val wpLabel = TextView(act).apply { text = "${if (isRu) "Обои:" else "Wallpaper:"} ${wpNames[wp.mode]}"; textSize = 15f; setTextColor(Color.WHITE); setPadding((12 * d).toInt(), 0, (12 * d).toInt(), 0) }
         fun stepWp(delta: Int) {
             wp.mode = wp.mode + delta; prefs.edit().putInt("wp_mode", wp.mode).apply()
             wpLabel.text = "${if (isRu) "Обои:" else "Wallpaper:"} ${wpNames[wp.mode]}"
@@ -40,57 +39,55 @@ object GlassDialogs {
         wpRow.addView(makeChip(act, d, ">") { stepWp(1) })
         card.addView(wpRow)
 
+        val tNames = if (isRu) listOf("Ночь", "Перламутр", "Мягкий день") else listOf("Night", "Pearl", "Soft Day")
         val grid = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-        val items = listOf(
-            Triple(GlassIcons.Type.THEME, if (isRu) "Тема (Ночь / Перламутр / День)" else "Theme (Night / Pearl / Day)") {
-                val next = (prefs.getInt("theme_mode", 0) + 1) % 3; prefs.edit().putInt("theme_mode", next).apply(); onApplyState()
-                GlassUiKit.showToast(act, root, if (isRu) "Тема обновлена" else "Theme updated", GlassIcons.Type.THEME)
-            },
-            Triple(GlassIcons.Type.NIGHT_AUTO, if (isRu) "Авто-ночь (23:00–06:00): ${if (prefs.getBoolean("auto_night", true)) "ВКЛ" else "ВЫКЛ"}" else "Auto-Night (23:00–06:00): ${if (prefs.getBoolean("auto_night", true)) "ON" else "OFF"}") {
-                val v = !prefs.getBoolean("auto_night", true); prefs.edit().putBoolean("auto_night", v).apply(); onApplyState(); closeOverlay(root, dim)
-            },
-            Triple(GlassIcons.Type.WIFI, if (isRu) "Сеть: ${GlassNetHelper.getNetStatus(act, isRu)}" else "Network: ${GlassNetHelper.getNetStatus(act, isRu)}") {
-                GlassNetHelper.openSystemWifi(act)
-            },
-            Triple(GlassIcons.Type.BLUETOOTH, "Bluetooth") { GlassNetHelper.openSystemBt(act) },
-            Triple(GlassIcons.Type.RAM, if (isRu) "Очистить ОЗУ" else "Clean RAM") {
-                System.gc(); GlassUiKit.showToast(act, root, GlassNetHelper.getRamText(act, isRu), GlassIcons.Type.RAM)
-            },
-            Triple(GlassIcons.Type.APK, if (isRu) "Установщик APK (Download)" else "APK Installer (Download)") { GlassNetHelper.openApkFolder(act) },
-            Triple(GlassIcons.Type.SOUND, if (isRu) "Звук пульта: ${if (prefs.getBoolean("sound_on", true)) "ВКЛ" else "ВЫКЛ"}" else "UI Sound: ${if (prefs.getBoolean("sound_on", true)) "ON" else "OFF"}") {
-                val v = !prefs.getBoolean("sound_on", true); prefs.edit().putBoolean("sound_on", v).apply(); closeOverlay(root, dim)
-            },
-            Triple(GlassIcons.Type.LANG, if (isRu) "Язык: Русский (сменить на EN)" else "Language: English (switch to RU)") {
-                prefs.edit().putBoolean("is_ru", !isRu).apply(); act.recreate()
-            }
-        )
-        items.forEach { (ico, label, action) ->
+
+        fun addRow(ico: GlassIcons.Type, label: String, onClick: (TextView) -> Unit) {
             val row = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding((14 * d).toInt(), (9 * d).toInt(), (14 * d).toInt(), (9 * d).toInt())
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() }
                 GlassTvStyle.applyTvFocus(this, 14)
-                setOnClickListener { GlassUiKit.playClick(act, prefs.getBoolean("sound_on", true)); action() }
             }
-            row.addView(GlassIcons.create(act, ico, 20f))
-            row.addView(TextView(act).apply { text = label; textSize = 15f; setTextColor(Color.WHITE); setPadding((12 * d).toInt(), 0, 0, 0) })
+            val tv = TextView(act).apply { text = label; textSize = 15f; setTextColor(Color.WHITE); setPadding((12 * d).toInt(), 0, 0, 0) }
+            row.addView(GlassIcons.create(act, ico, 20f)); row.addView(tv)
+            row.setOnClickListener { GlassUiKit.playClick(act, prefs.getBoolean("sound_on", true)); onClick(tv) }
             grid.addView(row)
         }
-        val scroll = ScrollView(act).apply { addView(grid) }
-        card.addView(scroll, LinearLayout.LayoutParams(-1, (310 * d).toInt()))
+
+        val curT = prefs.getInt("theme_mode", 0) % 3
+        addRow(GlassIcons.Type.THEME, "${if (isRu) "Тема:" else "Theme:"} ${tNames[curT]}") { tv ->
+            val next = (prefs.getInt("theme_mode", 0) + 1) % 3
+            prefs.edit().putInt("theme_mode", next).apply()
+            tv.text = "${if (isRu) "Тема:" else "Theme:"} ${tNames[next]}"
+            runCatching { onApplyState() }
+        }
+        addRow(GlassIcons.Type.NIGHT_AUTO, "${if (isRu) "Авто-ночь (23:00–06:00):" else "Auto-Night:"} ${if (prefs.getBoolean("auto_night", true)) "ВКЛ" else "ВЫКЛ"}") { tv ->
+            val v = !prefs.getBoolean("auto_night", true); prefs.edit().putBoolean("auto_night", v).apply()
+            tv.text = "${if (isRu) "Авто-ночь (23:00–06:00):" else "Auto-Night:"} ${if (v) "ВКЛ" else "ВЫКЛ"}"
+            runCatching { onApplyState() }
+        }
+        addRow(GlassIcons.Type.WIFI, "${if (isRu) "Сеть:" else "Network:"} ${GlassNetHelper.getNetStatus(act, isRu)}") { GlassNetHelper.openSystemWifi(act) }
+        addRow(GlassIcons.Type.BLUETOOTH, "Bluetooth") { GlassNetHelper.openSystemBt(act) }
+        addRow(GlassIcons.Type.RAM, if (isRu) "Очистить ОЗУ" else "Clean RAM") { System.gc(); GlassUiKit.showToast(act, root, GlassNetHelper.getRamText(act, isRu), GlassIcons.Type.RAM) }
+        addRow(GlassIcons.Type.APK, if (isRu) "Установщик APK (Download)" else "APK Installer") { GlassNetHelper.openApkFolder(act) }
+        addRow(GlassIcons.Type.SOUND, "${if (isRu) "Звук пульта:" else "UI Sound:"} ${if (prefs.getBoolean("sound_on", true)) "ВКЛ" else "ВЫКЛ"}") { tv ->
+            val v = !prefs.getBoolean("sound_on", true); prefs.edit().putBoolean("sound_on", v).apply()
+            tv.text = "${if (isRu) "Звук пульта:" else "UI Sound:"} ${if (v) "ВКЛ" else "ВЫКЛ"}"
+        }
+        addRow(GlassIcons.Type.LANG, if (isRu) "Язык: Русский -> EN" else "Language: English -> RU") { prefs.edit().putBoolean("is_ru", !isRu).apply(); act.recreate() }
+
+        card.addView(ScrollView(act).apply { addView(grid) }, LinearLayout.LayoutParams(-1, (290 * d).toInt()))
         dim.setOnClickListener { closeOverlay(root, dim) }
-        dim.addView(card, FrameLayout.LayoutParams((540 * d).toInt(), -2, Gravity.CENTER))
+        dim.addView(card, FrameLayout.LayoutParams((520 * d).toInt(), -2, Gravity.CENTER))
         root.addView(dim, FrameLayout.LayoutParams(-1, -1))
         dim.animate().alpha(1f).setDuration(300L).setInterpolator(GlassIcons.smoothCurve).start()
-        card.getChildAt(1).requestFocus()
     }
 
     fun openApps(act: Activity, root: FrameLayout, isRu: Boolean, onPick: (String) -> Unit) {
-        val d = act.resources.displayMetrics.density
-        val pm = act.packageManager
+        val d = act.resources.displayMetrics.density; val pm = act.packageManager
         val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .filter { it.activityInfo.packageName != act.packageName }
-            .sortedBy { it.loadLabel(pm).toString().lowercase() }
+            .filter { it.activityInfo.packageName != act.packageName }.sortedBy { it.loadLabel(pm).toString().lowercase() }
         val dim = FrameLayout(act).apply { setBackgroundColor(Color.parseColor("#99040814")); alpha = 0f; setOnClickListener { closeOverlay(root, this) } }
         val card = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; background = GlassUiKit.glassBg(26f, d); setPadding((22 * d).toInt(), (18 * d).toInt(), (22 * d).toInt(), (18 * d).toInt()) }
         card.addView(TextView(act).apply { text = if (isRu) "Выберите приложение" else "Select Application"; textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE) })
@@ -98,10 +95,8 @@ object GlassDialogs {
         apps.forEach { info ->
             val pkg = info.activityInfo.packageName
             val row = LinearLayout(act).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() }
-                GlassTvStyle.applyTvFocus(this, 14)
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * d).toInt() }; GlassTvStyle.applyTvFocus(this, 14)
                 setOnClickListener { closeOverlay(root, dim); onPick(pkg) }
             }
             row.addView(ImageView(act).apply { setImageDrawable(info.loadIcon(pm)); layoutParams = LinearLayout.LayoutParams((30 * d).toInt(), (30 * d).toInt()) })
@@ -116,11 +111,8 @@ object GlassDialogs {
 
     private fun makeChip(act: Activity, d: Float, txt: String, onClick: () -> Unit): View = TextView(act).apply {
         text = txt; textSize = 16f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER
-        setPadding((16 * d).toInt(), (6 * d).toInt(), (16 * d).toInt(), (6 * d).toInt())
-        GlassTvStyle.applyTvFocus(this, 14); setOnClickListener { onClick() }
+        setPadding((16 * d).toInt(), (6 * d).toInt(), (16 * d).toInt(), (6 * d).toInt()); GlassTvStyle.applyTvFocus(this, 14); setOnClickListener { onClick() }
     }
 
-    private fun closeOverlay(root: FrameLayout, v: View) {
-        v.animate().alpha(0f).setDuration(250L).setInterpolator(GlassIcons.smoothCurve).withEndAction { root.removeView(v) }.start()
-    }
+    private fun closeOverlay(root: FrameLayout, v: View) = v.animate().alpha(0f).setDuration(250L).setInterpolator(GlassIcons.smoothCurve).withEndAction { root.removeView(v) }.start()
 }
