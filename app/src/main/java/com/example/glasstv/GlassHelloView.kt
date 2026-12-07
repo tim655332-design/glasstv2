@@ -48,7 +48,7 @@ object GlassHelloView {
                     text = label; textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
                     setPadding((28 * d).toInt(), (12 * d).toInt(), (28 * d).toInt(), (12 * d).toInt())
                     layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (16 * d).toInt() }
-                    GlassTvStyle.applyTvFocus(this, 24, 1.08f)
+                    GlassTvStyle.applyTvFocus(this, 24)
                     setOnClickListener {
                         prefs.edit().putBoolean("is_ru", ru).putBoolean("welcomed_v4", true).apply()
                         screen.animate().alpha(0f).setDuration(450L).setInterpolator(GlassIcons.smoothCurve).withEndAction { root.removeView(screen); onReady(ru) }.start()
