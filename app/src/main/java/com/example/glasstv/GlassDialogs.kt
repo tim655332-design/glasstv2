@@ -19,8 +19,9 @@ object GlassDialogs {
 
         val names = GlassWallpaperView.names(ru)
         val bar = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; background = GlassUiKit.glassBg(18f, d, false); setPadding((10*d).toInt(), (6*d).toInt(), (10*d).toInt(), (6*d).toInt()); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10*d).toInt(); bottomMargin = (8*d).toInt() } }
-        val lbl = txt(a, "${names[wp.mode]} (${wp.mode+1}/8)", 15f, true).apply { gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        fun step(k: Int) { wp.mode += k; p.edit().putInt("wp_mode", wp.mode).apply(); lbl.text = "${names[wp.mode]} (${wp.mode+1}/8)"; GlassUiKit.playClick(a, p.getBoolean("sound_on", true)) }
+               fun wpTitle() = if (wp.mode == 16) names[16] else "${names[wp.mode]} (${wp.mode+1}/16)"
+        val lbl = txt(a, wpTitle(), 15f, true).apply { gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        fun step(k: Int) { wp.mode += k; p.edit().putInt("wp_mode", wp.mode).apply(); lbl.text = wpTitle(); GlassUiKit.playClick(a, p.getBoolean("sound_on", true)) }
         bar.addView(chip(a, d, "<") { step(-1) }); bar.addView(lbl); bar.addView(chip(a, d, ">") { step(1) }); card.addView(bar)
 
         val tn = if (ru) listOf("Ночь", "Перламутр", "День") else listOf("Night", "Pearl", "Day")
