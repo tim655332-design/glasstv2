@@ -3,8 +3,8 @@ package com.example.glasstv
 import android.content.Context
 import android.graphics.*
 import android.view.View
-import kotlin.math.cos
-import kotlin.math.sin
+import java.util.*
+import kotlin.math.*
 import kotlin.random.Random
 
 class GlassWallpaperView(ctx: Context) : View(ctx) {
@@ -14,6 +14,7 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
 
     private var t = 0f
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val seeds = FloatArray(140) { Random.nextFloat() }
     private val secretBmp: Bitmap? by lazy {
         runCatching {
             val id = resources.getIdentifier("secret_wp", "drawable", context.packageName)
@@ -40,54 +41,68 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
     )
 
     companion object {
+        var forceNewYear = false
+        fun isNewYear(): Boolean {
+            if (forceNewYear) return true
+            val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Yekaterinburg"))
+            val m = c.get(Calendar.MONTH); val d = c.get(Calendar.DAY_OF_MONTH)
+            return (m == Calendar.DECEMBER && d == 31) || (m == Calendar.JANUARY && d in 1..10)
+        }
         fun rollSecret(): Boolean = Random.nextInt(100) < 5
         fun names(ru: Boolean): List<String> = if (ru) listOf(
-            "Северное сияние", "Жидкие сферы", "Глубокий космос", "Закат",
-            "Океан", "Кибер-неон", "Изумрудный туман", "Звёздный дождь",
-            "Лазурный риф", "Рассвет", "Скандинавский фьорд", "Лавовый поток",
-            "Млечный Путь", "Арктический лёд", "Сакура", "Полночный шёлк", "Остров Св. Елены [RARE]"
+            "Северное сияние", "Жидкие сферы", "Глубокий космос", "Закат", "Океан", "Кибер-неон", "Изумрудный туман", "Звёздный дождь",
+            "Лазурный риф", "Рассвет", "Скандинавский фьорд", "Лавовый поток", "Млечный Путь", "Арктический лёд", "Сакура", "Полночный шёлк", "Остров Св. Елены [RARE]"
         ) else listOf(
-            "Aurora", "Liquid Spheres", "Deep Space", "Sunset",
-            "Ocean", "Cyber Neon", "Emerald Mist", "Starfall",
-            "Azure Reef", "Golden Dawn", "Nordic Fjord", "Lava Flow",
-            "Milky Way", "Arctic Ice", "Sakura", "Midnight Silk", "St. Helena [RARE]"
+            "Aurora", "Liquid Spheres", "Deep Space", "Sunset", "Ocean", "Cyber Neon", "Emerald Mist", "Starfall",
+            "Azure Reef", "Golden Dawn", "Nordic Fjord", "Lava Flow", "Milky Way", "Arctic Ice", "Sakura", "Midnight Silk", "St. Helena [RARE]"
         )
     }
 
     override fun onDraw(c: Canvas) {
-        val w = width.toFloat(); val h = height.toFloat()
-        if (w <= 0f || h <= 0f) return
-        if (mode == 16 && secretBmp != null) {
-            val bmp = secretBmp!!
-            val zoom = 1.04f + 0.03f * sin(t * 0.5f)
-            val sc = maxOf(w / bmp.width, h / bmp.height) * zoom
+        val w = width.toFloat(); val h = height.toFloat(); if (w <= 0f || h <= 0f) return
+        val ny = isNewYear()
+        if (!ny && mode == 16 && secretBmp != null) {
+            val bmp = secretBmp!!; val sc = maxOf(w / bmp.width, h / bmp.height) * (1.04f + 0.03f * sin(t * 0.5f))
             val dw = bmp.width * sc; val dh = bmp.height * sc
-            val dx = (w - dw) / 2f + w * 0.012f * cos(t * 0.4f)
-            val dy = (h - dh) / 2f + h * 0.01f * sin(t * 0.35f)
-            c.drawBitmap(bmp, null, RectF(dx, dy, dx + dw, dy + dh), p)
-            p.shader = LinearGradient(0f, 0f, 0f, h, 0x55000000, 0x77000000, Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, w, h, p); p.shader = null
+            c.drawBitmap(bmp, null, RectF((w - dw) / 2f + w * 0.012f * cos(t * 0.4f), (h - dh) / 2f + h * 0.01f * sin(t * 0.35f), (w + dw) / 2f, (h + dh) / 2f), p)
+            p.shader = LinearGradient(0f, 0f, 0f, h, 0x55000000, 0x77000000, Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, h, p); p.shader = null
             t += 0.012f; postInvalidateDelayed(16L); return
         }
-        val pal = palettes[mode.coerceIn(0, 15)]
-        p.shader = LinearGradient(0f, 0f, w, h, pal[0], pal[1], Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, w, h, p)
+        val pal = if (ny) intArrayOf(0xFF031712.toInt(), 0xFF0A2E24.toInt(), 0xFFFFD166.toInt()) else palettes[mode.coerceIn(0, 15)]
+        p.shader = LinearGradient(0f, 0f, w, h, pal[0], pal[1], Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, h, p)
         for (i in 0 until 4) {
-            val ph = t + i * 1.65f
-            val cx = w * (0.2f + i * 0.2f + 0.14f * sin(ph))
-            val cy = h * (0.32f + 0.24f * cos(ph * 0.78f))
-            val r = w * (0.3f + 0.06f * sin(ph * 1.2f))
-            p.shader = RadialGradient(cx, cy, r, Color.argb(115, Color.red(pal[2]), Color.green(pal[2]), Color.blue(pal[2])), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            val ph = t + i * 1.65f; val cx = w * (0.2f + i * 0.2f + 0.14f * sin(ph)); val cy = h * (0.32f + 0.24f * cos(ph * 0.78f)); val r = w * (0.3f + 0.06f * sin(ph * 1.2f))
+            val col = if (ny && i % 2 == 1) 0xFF10B981.toInt() else pal[2]
+            p.shader = RadialGradient(cx, cy, r, Color.argb(115, Color.red(col), Color.green(col), Color.blue(col)), Color.TRANSPARENT, Shader.TileMode.CLAMP)
             c.drawCircle(cx, cy, r, p)
         }
         p.shader = null
-        if (mode in listOf(2, 7, 12, 14)) {
-            p.color = Color.argb(175, 255, 255, 255)
-            val fall = (mode == 7 || mode == 14)
-            for (s in 0 until 36) {
-                val sx = ((s * 197 + (if (fall) t * 42f else 0f)) % w)
-                val sy = ((s * 113 + (if (fall) t * 125f else 0f)) % h)
-                c.drawCircle(sx, sy, if (s % 4 == 0) 2.8f else 1.5f, p)
+        if (ny) {
+            for (s in 0 until 45) {
+                val r1 = seeds[s * 3]; val r2 = seeds[s * 3 + 1]; val spd = 0.5f + seeds[s * 3 + 2]
+                val sx = ((r1 * w + sin(t * spd + s) * 35f) % w + w) % w; val sy = (r2 * h + t * 75f * spd) % h
+                p.color = Color.argb((145 + r2 * 100).toInt(), 245, 250, 255); c.drawCircle(sx, sy, 1.8f + r1 * 3.2f, p)
+            }
+            val bulbs = intArrayOf(0xFFFFD166.toInt(), 0xFFEF476F.toInt(), 0xFF06D6A0.toInt(), 0xFF38BDF8.toInt())
+            for (b in 0..22) {
+                val bx = w * (b + 0.5f) / 23f; val by = 10f + 12f * abs(sin(b * 0.7f))
+                val glow = 0.5f + 0.5f * sin(t * 3f + b * 1.1f); val col = bulbs[b % 4]
+                p.color = Color.argb((110 + 145 * glow).toInt(), Color.red(col), Color.green(col), Color.blue(col))
+                c.drawCircle(bx, by, 4.5f + 2f * glow, p)
+            }
+        } else if (mode in listOf(2, 7, 12, 14)) {
+            for (s in 0 until 38) {
+                val r1 = seeds[s * 3]; val r2 = seeds[s * 3 + 1]; val spd = 0.5f + seeds[s * 3 + 2] * 1.1f
+                if (mode == 14) {
+                    val sx = ((r1 * w + sin(t * spd + s) * 48f + t * 28f * spd) % w + w) % w; val sy = (r2 * h + t * 95f * spd) % h
+                    p.color = Color.argb((140 + r2 * 100).toInt(), 255, 192, 224); c.save(); c.translate(sx, sy); c.rotate((t * 45f * spd + s * 25f) % 360f); c.drawOval(-5f, -2.5f, 5f, 2.5f, p); c.restore()
+                } else if (mode == 7) {
+                    val sx = (r1 * w + t * 140f * spd) % w; val sy = (r2 * h + t * 190f * spd) % h
+                    p.strokeWidth = 1.6f + r1 * 1.4f; p.color = Color.argb((130 + r2 * 115).toInt(), 225, 240, 255); c.drawLine(sx, sy, sx - 18f * spd, sy - 24f * spd, p)
+                } else {
+                    val tw = 0.45f + 0.55f * sin(t * 2.2f * spd + s * 1.7f)
+                    p.color = Color.argb((80 + 165 * tw).toInt(), 255, 255, 255); c.drawCircle(r1 * w, r2 * h, 1.2f + r1 * 2.1f, p)
+                }
             }
         }
         t += 0.013f; postInvalidateDelayed(16L)
