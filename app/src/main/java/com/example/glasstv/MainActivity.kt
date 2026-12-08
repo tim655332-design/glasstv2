@@ -44,7 +44,8 @@ class MainActivity : Activity() {
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(ImageView(this).apply { setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.CENTER_CROP; layoutParams = lp((42*d).toInt(), (42*d).toInt()); background = GlassUiKit.glassBg(12f, d, false); clipToOutline = true })
         top.addView(TextView(this).apply { text = "Glass OS"; textSize = 22f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); setPadding((12*d).toInt(), 0, 0, 0); layoutParams = lp(0, -2, 1f) })
-        top.addView(GlassUiKit.createClockDial(this, 46f, tzId))
+        val dial = GlassUiKit.createClockDial(this, 46f, tzId).apply { GlassTvStyle.applyTvFocus(this, 23); setOnClickListener { GlassUiKit.playClick(this@MainActivity, true); GlassFortuneBox.show(this@MainActivity, root, prefs.getBoolean("is_ru", true)) } }
+        top.addView(dial)
         clockTv = TextView(this).apply { textSize = 30f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.END; setPadding((12*d).toInt(), 0, (16*d).toInt(), 0) }
         top.addView(clockTv)
 
