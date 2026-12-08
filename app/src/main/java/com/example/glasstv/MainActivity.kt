@@ -121,8 +121,40 @@ class MainActivity : Activity() {
             clockTv.text = "$t\n${SimpleDateFormat("d MMM", Locale.getDefault()).apply { timeZone = tz }.format(Date())}"; ambientClockTv.text = t; applyTheme(d); h.postDelayed(this, 10000L)
         } }; r.run()
     }
-
     private fun setAmbient(on: Boolean) {
-        if (isAmbient == on) return; isAmbient = on; h.removeCallbacks(carouselRun)
-        if (on) { updateAmbSub(); h.postDelayed(carouselRun, 90000L) } else if (wp.mode != 16) wp.mode = prefs.getInt("wp_mode", 0)
+        if (isAmbient == on) return
+        isAmbient = on
+        h.removeCallbacks(carouselRun)
+        if (on) { updateAmbSub(); h.postDelayed(carouselRun, 90000L) }
+        else if (wp.mode != 16) wp.mode = prefs.getInt("wp_mode", 0)
+        uiLayer.animate().alpha(if (on) 0f else 1f).setDuration(600L).setInterpolator(GlassIcons.smoothCurve).start()
+        ambientLayer.visibility = View.VISIBLE
+        ambientLayer.animate().alpha(if (on) 1f else 0f).setDuration(600L).setInterpolator(GlassIcons.smoothCurve)
+            .withEndAction { if (!on) ambientLayer.visibility = View.GONE }.start()
+    }
+
+    private fun resetIdle() {
+        setAmbient(false)
+        h.removeCallbacks(idleRun)
+        h.postDelayed(idleRun, 180000L)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        GlassMusicEngine.release()
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            if (isAmbient) { resetIdle(); return true }
+            resetIdle()
+            if (e.keyCode == KeyEvent.KEYCODE_BACK && root.childCount <= 3) {
+                setAmbient(true)
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(e)
+    }
+}
+
         uiLayer.animate().alpha(if (on) 0f else 1f).setDuration(600L).setInterpolator(GlassIcons.smoothCurve).start()
