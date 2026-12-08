@@ -14,6 +14,7 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
 
     private var t = 0f
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val path = Path()
     private val seeds = FloatArray(140) { Random.nextFloat() }
     private val secretBmp: Bitmap? by lazy {
         runCatching {
@@ -44,7 +45,7 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
         intArrayOf(0xFF070E26.toInt(), 0xFF1E3A8A.toInt(), 0xFFFBBF24.toInt(), 0xFF38BDF8.toInt()),
         intArrayOf(0xFF24060D.toInt(), 0xFF6B0F1A.toInt(), 0xFFFFD166.toInt(), 0xFFF43F5E.toInt()),
         intArrayOf(0xFF051E26.toInt(), 0xFF0E4D64.toInt(), 0xFFE0F2FE.toInt(), 0xFF22D3EE.toInt()),
-        intArrayOf(0xFF261105.toInt(), 0xFF7C2D12.toInt(), 0xFFFDE047.toInt(), 0xFFFB923C.toInt())
+        intArrayOf(0xFF1C0812.toInt(), 0xFF4A1026.toInt(), 0xFFFDE047.toInt(), 0xFFEF4444.toInt())
     )
 
     companion object {
@@ -87,20 +88,11 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
         }
         p.shader = null
         if (ny) {
+            drawNewYearArt(c, w, h, nyIdx)
             for (s in 0 until 45) {
                 val r1 = seeds[s * 3]; val r2 = seeds[s * 3 + 1]; val spd = 0.5f + seeds[s * 3 + 2]
-                val sx = ((r1 * w + sin(t * spd + s) * 35f) % w + w) % w
-                val sy = if (nyIdx == 1) h - ((r2 * h + t * 85f * spd) % h) else (r2 * h + t * 75f * spd) % h
-                p.color = if (nyIdx in listOf(1, 4)) Color.argb((155 + r2 * 95).toInt(), 255, 224, 130) else Color.argb((145 + r2 * 100).toInt(), 245, 250, 255)
-                c.drawCircle(sx, sy, 1.8f + r1 * 3.2f, p)
-            }
-            if (nyIdx in listOf(0, 2)) {
-                val bulbs = intArrayOf(0xFFFFD166.toInt(), 0xFFEF476F.toInt(), 0xFF06D6A0.toInt(), 0xFF38BDF8.toInt())
-                for (b in 0..22) {
-                    val bx = w * (b + 0.5f) / 23f; val by = 10f + 12f * abs(sin(b * 0.7f))
-                    val glow = 0.5f + 0.5f * sin(t * 3f + b * 1.1f); val col = bulbs[b % 4]
-                    p.color = Color.argb((110 + 145 * glow).toInt(), Color.red(col), Color.green(col), Color.blue(col)); c.drawCircle(bx, by, 4.5f + 2f * glow, p)
-                }
+                val sx = ((r1 * w + sin(t * spd + s) * 35f) % w + w) % w; val sy = (r2 * h + t * 75f * spd) % h
+                p.color = Color.argb((145 + r2 * 100).toInt(), 245, 250, 255); c.drawCircle(sx, sy, 1.8f + r1 * 3.2f, p)
             }
         } else if (mode in listOf(2, 7, 12, 14)) {
             for (s in 0 until 38) {
@@ -118,5 +110,48 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
             }
         }
         t += 0.013f; postInvalidateDelayed(16L)
+    }
+
+    private fun drawNewYearArt(c: Canvas, w: Float, h: Float, idx: Int) {
+        when (idx) {
+            0 -> {
+                p.color = 0xCC02100B.toInt()
+                for (i in 0..9) {
+                    val tx = w * (i + 0.5f) / 10f; val th = h * (0.22f + (i % 3) * 0.07f); val tw = w * 0.085f
+                    path.reset(); path.moveTo(tx, h - th); path.lineTo(tx - tw, h); path.lineTo(tx + tw, h); path.close(); c.drawPath(path, p)
+                }
+                p.color = 0xEEFFD166.toInt(); val pulse = 1f + 0.18f * sin(t * 2.5f)
+                c.drawCircle(w * 0.5f, h * 0.22f, 9f * pulse, p)
+                p.strokeWidth = 2.5f; c.drawLine(w * 0.5f - 26f * pulse, h * 0.22f, w * 0.5f + 26f * pulse, h * 0.22f, p)
+                c.drawLine(w * 0.5f, h * 0.22f - 26f * pulse, w * 0.5f, h * 0.22f + 26f * pulse, p)
+            }
+            1 -> {
+                for (f in 0..2) {
+                    val phase = (t * 0.55f + f * 0.33f) % 1f; val fx = w * (0.22f + f * 0.28f); val fy = h * (0.25f + (f % 2) * 0.12f)
+                    val col = if (f == 0) 0xFFFFD166.toInt() else if (f == 1) 0xFF38BDF8.toInt() else 0xFFF43F5E.toInt()
+                    p.color = Color.argb(((1f - phase) * 230).toInt(), Color.red(col), Color.green(col), Color.blue(col))
+                    for (r in 0 until 16) { val a = r * PI.toFloat() / 8f; val dist = phase * w * 0.14f; c.drawCircle(fx + cos(a) * dist, fy + sin(a) * dist, 3.5f, p) }
+                }
+            }
+            2 -> {
+                p.color = 0xAAFFE4E6.toInt()
+                for (i in 0..18) {
+                    val a = i * 0.45f + t * 0.2f; val rad = w * (0.06f + (i % 6) * 0.045f)
+                    c.drawCircle(w * 0.5f + cos(a) * rad, h * 0.48f + sin(a) * rad * 0.65f, 3f + (i % 4) * 2f, p)
+                }
+            }
+            3 -> {
+                p.color = 0xBB031218.toInt(); path.reset(); path.moveTo(0f, h)
+                for (i in 0..6) { path.lineTo(w * i / 6f, h * (if (i % 2 == 1) 0.58f else 0.78f)) }
+                path.lineTo(w, h); path.close(); c.drawPath(path, p)
+            }
+            else -> {
+                val tx = w * 0.78f; p.color = 0xCC120408.toInt()
+                c.drawRect(tx - w * 0.035f, h * 0.36f, tx + w * 0.035f, h, p)
+                path.reset(); path.moveTo(tx, h * 0.18f); path.lineTo(tx - w * 0.042f, h * 0.36f); path.lineTo(tx + w * 0.042f, h * 0.36f); path.close(); c.drawPath(path, p)
+                p.color = 0xEEEF4444.toInt(); c.drawCircle(tx, h * 0.155f, 7f, p)
+                p.color = 0xEEFFD166.toInt(); c.drawCircle(tx, h * 0.48f, w * 0.023f, p)
+            }
+        }
     }
 }
