@@ -39,6 +39,13 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
         intArrayOf(0xFF230C1E.toInt(), 0xFF831843.toInt(), 0xFFF472B6.toInt()),
         intArrayOf(0xFF02040A.toInt(), 0xFF0F172A.toInt(), 0xFF3B82F6.toInt())
     )
+    private val nyPalettes = arrayOf(
+        intArrayOf(0xFF031712.toInt(), 0xFF0A2E24.toInt(), 0xFFFFD166.toInt(), 0xFF10B981.toInt()),
+        intArrayOf(0xFF070E26.toInt(), 0xFF1E3A8A.toInt(), 0xFFFBBF24.toInt(), 0xFF38BDF8.toInt()),
+        intArrayOf(0xFF24060D.toInt(), 0xFF6B0F1A.toInt(), 0xFFFFD166.toInt(), 0xFFF43F5E.toInt()),
+        intArrayOf(0xFF051E26.toInt(), 0xFF0E4D64.toInt(), 0xFFE0F2FE.toInt(), 0xFF22D3EE.toInt()),
+        intArrayOf(0xFF261105.toInt(), 0xFF7C2D12.toInt(), 0xFFFDE047.toInt(), 0xFFFB923C.toInt())
+    )
 
     companion object {
         var forceNewYear = false
@@ -68,11 +75,13 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
             p.shader = LinearGradient(0f, 0f, 0f, h, 0x55000000, 0x77000000, Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, h, p); p.shader = null
             t += 0.012f; postInvalidateDelayed(16L); return
         }
-        val pal = if (ny) intArrayOf(0xFF031712.toInt(), 0xFF0A2E24.toInt(), 0xFFFFD166.toInt()) else palettes[mode.coerceIn(0, 15)]
+        val dayShift = Calendar.getInstance(TimeZone.getTimeZone("Asia/Yekaterinburg")).get(Calendar.DAY_OF_YEAR)
+        val nyIdx = (dayShift + mode) % 5
+        val pal = if (ny) nyPalettes[nyIdx] else palettes[mode.coerceIn(0, 15)]
         p.shader = LinearGradient(0f, 0f, w, h, pal[0], pal[1], Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, h, p)
         for (i in 0 until 4) {
             val ph = t + i * 1.65f; val cx = w * (0.2f + i * 0.2f + 0.14f * sin(ph)); val cy = h * (0.32f + 0.24f * cos(ph * 0.78f)); val r = w * (0.3f + 0.06f * sin(ph * 1.2f))
-            val col = if (ny && i % 2 == 1) 0xFF10B981.toInt() else pal[2]
+            val col = if (ny && i % 2 == 1) pal[3] else pal[2]
             p.shader = RadialGradient(cx, cy, r, Color.argb(115, Color.red(col), Color.green(col), Color.blue(col)), Color.TRANSPARENT, Shader.TileMode.CLAMP)
             c.drawCircle(cx, cy, r, p)
         }
@@ -80,15 +89,18 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
         if (ny) {
             for (s in 0 until 45) {
                 val r1 = seeds[s * 3]; val r2 = seeds[s * 3 + 1]; val spd = 0.5f + seeds[s * 3 + 2]
-                val sx = ((r1 * w + sin(t * spd + s) * 35f) % w + w) % w; val sy = (r2 * h + t * 75f * spd) % h
-                p.color = Color.argb((145 + r2 * 100).toInt(), 245, 250, 255); c.drawCircle(sx, sy, 1.8f + r1 * 3.2f, p)
+                val sx = ((r1 * w + sin(t * spd + s) * 35f) % w + w) % w
+                val sy = if (nyIdx == 1) h - ((r2 * h + t * 85f * spd) % h) else (r2 * h + t * 75f * spd) % h
+                p.color = if (nyIdx in listOf(1, 4)) Color.argb((155 + r2 * 95).toInt(), 255, 224, 130) else Color.argb((145 + r2 * 100).toInt(), 245, 250, 255)
+                c.drawCircle(sx, sy, 1.8f + r1 * 3.2f, p)
             }
-            val bulbs = intArrayOf(0xFFFFD166.toInt(), 0xFFEF476F.toInt(), 0xFF06D6A0.toInt(), 0xFF38BDF8.toInt())
-            for (b in 0..22) {
-                val bx = w * (b + 0.5f) / 23f; val by = 10f + 12f * abs(sin(b * 0.7f))
-                val glow = 0.5f + 0.5f * sin(t * 3f + b * 1.1f); val col = bulbs[b % 4]
-                p.color = Color.argb((110 + 145 * glow).toInt(), Color.red(col), Color.green(col), Color.blue(col))
-                c.drawCircle(bx, by, 4.5f + 2f * glow, p)
+            if (nyIdx in listOf(0, 2)) {
+                val bulbs = intArrayOf(0xFFFFD166.toInt(), 0xFFEF476F.toInt(), 0xFF06D6A0.toInt(), 0xFF38BDF8.toInt())
+                for (b in 0..22) {
+                    val bx = w * (b + 0.5f) / 23f; val by = 10f + 12f * abs(sin(b * 0.7f))
+                    val glow = 0.5f + 0.5f * sin(t * 3f + b * 1.1f); val col = bulbs[b % 4]
+                    p.color = Color.argb((110 + 145 * glow).toInt(), Color.red(col), Color.green(col), Color.blue(col)); c.drawCircle(bx, by, 4.5f + 2f * glow, p)
+                }
             }
         } else if (mode in listOf(2, 7, 12, 14)) {
             for (s in 0 until 38) {
