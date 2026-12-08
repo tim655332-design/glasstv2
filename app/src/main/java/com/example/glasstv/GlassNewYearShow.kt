@@ -12,15 +12,14 @@ import kotlin.random.Random
 
 object GlassNewYearShow {
     private var active = false
+    private var mp: MediaPlayer? = null
 
     fun getCountdownText(ru: Boolean): String? {
-        val tz = TimeZone.getTimeZone("Asia/Yekaterinburg")
-        val c = Calendar.getInstance(tz)
+        val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Yekaterinburg"))
         if (c.get(Calendar.MONTH) == Calendar.DECEMBER && c.get(Calendar.DAY_OF_MONTH) == 31) {
             val secLeft = (23 - c.get(Calendar.HOUR_OF_DAY)) * 3600 + (59 - c.get(Calendar.MINUTE)) * 60 + (60 - c.get(Calendar.SECOND))
-            val h = secLeft / 3600; val m = (secLeft % 3600) / 60; val s = secLeft % 60
             val yr = c.get(Calendar.YEAR) + 1
-            return String.format(Locale.US, if (ru) "До %d года: %02d:%02d:%02d" else "Until %d: %02d:%02d:%02d", yr, h, m, s)
+            return String.format(Locale.US, if (ru) "До %d года: %02d:%02d:%02d" else "Until %d: %02d:%02d:%02d", yr, secLeft / 3600, (secLeft % 3600) / 60, secLeft % 60)
         }
         return null
     }
@@ -51,8 +50,7 @@ object GlassNewYearShow {
                     p.color = Color.argb(((1f - prog) * 245).toInt(), Color.red(col), Color.green(col), Color.blue(col))
                     for (r in 0 until 24) {
                         val ang = r * PI.toFloat() / 12f; val dist = prog * w * 0.18f
-                        val px = sh[0] * w + cos(ang) * dist; val py = sh[1] * h + sin(ang) * dist + prog * prog * 45f * d
-                        c.drawCircle(px, py, (4.2f - prog * 2.5f) * d, p)
+                        c.drawCircle(sh[0] * w + cos(ang) * dist, sh[1] * h + sin(ang) * dist + prog * prog * 45f * d, (4.2f - prog * 2.5f) * d, p)
                     }
                 }
                 if (active) postInvalidateDelayed(16L)
@@ -66,12 +64,16 @@ object GlassNewYearShow {
             textSize = 46f; typeface = Typeface.create("cursive", Typeface.BOLD_ITALIC); setTextColor(0xFFFFD166.toInt()); gravity = Gravity.CENTER
             setShadowLayer(18f * d, 0f, 0f, 0xAAFFD166.toInt())
         }
-        val strikeTv = TextView(a).apply { text = if (ru) "Бой курантов..." else "Midnight Chimes..."; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (10*d).toInt(), 0, (18*d).toInt()) }
+        val strikeTv = TextView(a).apply { text = if (ru) "Бой Кремлёвских курантов" else "Kremlin Midnight Chimes"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, (10*d).toInt(), 0, (20*d).toInt()) }
         val closeBtn = TextView(a).apply {
-            text = if (ru) "Продолжить в $year" else "Enter $year"; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
-            setPadding((24*d).toInt(), (10*d).toInt(), (24*d).toInt(), (10*d).toInt())
+            text = if (ru) "Продолжить в $year" else "Enter $year"; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding((28*d).toInt(), (11*d).toInt(), (28*d).toInt(), (11*d).toInt())
+            layoutParams = LinearLayout.LayoutParams(-2, -2)
             GlassTvStyle.applyTvFocus(this, 18)
-            setOnClickListener { active = false; overlay.animate().alpha(0f).setDuration(400L).withEndAction { root.removeView(overlay) }.start() }
+            setOnClickListener {
+                active = false; runCatching { mp?.stop(); mp?.release() }; mp = null
+                overlay.animate().alpha(0f).setDuration(400L).withEndAction { root.removeView(overlay) }.start()
+            }
         }
         box.addView(title); box.addView(strikeTv); box.addView(closeBtn)
         overlay.addView(box, FrameLayout.LayoutParams(-1, -1))
@@ -79,34 +81,26 @@ object GlassNewYearShow {
         overlay.animate().alpha(1f).setDuration(500L).start()
         closeBtn.requestFocus()
 
-        thread {
-            val sr = 22050
-            val at = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(sr * 2).setTransferMode(AudioTrack.MODE_STREAM).build()
-            at.play()
-            val chimeNotes = doubleArrayOf(329.63, 261.63, 293.66, 196.00, 196.00, 293.66, 329.63, 261.63)
-            for (f in chimeNotes) {
-                if (!active) break
-                playBell(at, sr, f, 420, 0.55)
+        val rawId = a.resources.getIdentifier("chimes", "raw", a.packageName)
+        if (rawId != 0) {
+            mp = MediaPlayer.create(a, rawId)?.apply { setOnCompletionListener { release(); mp = null }; start() }
+        } else {
+            thread {
+                val sr = 22050
+                val at = AudioTrack.Builder()
+                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setBufferSizeInBytes(sr * 2).setTransferMode(AudioTrack.MODE_STREAM).build()
+                at.play()
+                for (hit in 1..12) {
+                    if (!active) break
+                    a.runOnUiThread { strikeTv.text = if (ru) "Удар курантов: $hit / 12" else "Midnight Strike: $hit / 12" }
+                    val n = sr; val buf = ShortArray(n)
+                    for (i in 0 until n) { val w = sin(2 * PI * 130.81 * i / sr) * 0.7 + sin(4 * PI * 130.81 * i / sr) * 0.25; buf[i] = (w * exp(-3.5 * i / n) * 20000).toInt().toShort() }
+                    at.write(buf, 0, n)
+                }
+                runCatching { at.stop(); at.release() }
             }
-            for (hit in 1..12) {
-                if (!active) break
-                a.runOnUiThread { strikeTv.text = if (ru) "Удар курантов: $hit / 12" else "Midnight Strike: $hit / 12" }
-                playBell(at, sr, 130.81, 1050, 0.95)
-            }
-            runCatching { at.stop(); at.release() }
         }
-    }
-
-    private fun playBell(at: AudioTrack, sr: Int, freq: Double, ms: Int, gain: Double) {
-        val n = (sr * ms) / 1000; val buf = ShortArray(n)
-        for (i in 0 until n) {
-            val env = exp(-3.5 * i / n)
-            val w = sin(2 * PI * freq * i / sr) * 0.65 + sin(4 * PI * freq * i / sr) * 0.25 + sin(6 * PI * freq * i / sr) * 0.12
-            buf[i] = (w * env * gain * 22000).toInt().coerceIn(-32767, 32767).toShort()
-        }
-        at.write(buf, 0, n)
     }
 }
