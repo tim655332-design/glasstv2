@@ -59,7 +59,7 @@ object GlassDevMenu {
         hdr.addView(btn(a, d, "X", gold, soft) { close(root, dim) }); card.addView(hdr)
 
         val crash = p.getString("last_crash", null)
-        val info = "${Build.MODEL} • Android ${Build.VERSION_RELEASE} • ${dm.widthPixels}x${dm.heightPixels}\n${GlassNetHelper.getRamText(a, ru)}" +
+        val info = "${Build.MODEL} • Android ${Build.VERSION.RELEASE} • ${dm.widthPixels}x${dm.heightPixels}\n${GlassNetHelper.getRamText(a, ru)}" +
             if (crash != null) "\n[CRASH]: ${crash.lines().firstOrNull()}" else ""
         card.addView(txt(a, info, 12f, false, soft).apply { setPadding(0, (8*d).toInt(), 0, (10*d).toInt()) })
 
