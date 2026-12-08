@@ -67,6 +67,7 @@ class MainActivity : Activity() {
         val musicRow = LinearLayout(this).apply { gravity = Gravity.TOP }
         musicRow.addView(View(this), lp(0, 1, 1f)); musicRow.addView(pBar, lp(-2, -2).apply { topMargin = (8*d).toInt(); rightMargin = (12*d).toInt() }); musicRow.addView(rightCol)
         uiLayer.addView(musicRow, lp(-1, 0, 1f))
+        if (GlassWallpaperView.isNewYear()) uiLayer.addView(GlassNewYearShow.createDockGarland(this, d))
         val bot = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
         wPill = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding((16*d).toInt(), (11*d).toInt(), (18*d).toInt(), (11*d).toInt()) }
         wPill.addView(GlassIcons.create(this, GlassIcons.Type.WEATHER, 20f))
@@ -88,6 +89,7 @@ class MainActivity : Activity() {
         GlassHelloView.attach(this, root, prefs, tzId) { isRu ->
             GlassNetHelper.syncLocationAndWeather(prefs, isRu) { wTxt, tz -> runOnUiThread { weatherTv.text = wTxt; tzId = tz; updateAmbSub(); applyTheme(d) } }
             if (rare) GlassUiKit.showToast(this, root, if (isRu) "Редкий фон: Остров Св. Елены" else "Rare Wallpaper: St. Helena", GlassIcons.Type.WALLPAPER)
+            GlassNewYearShow.showDailyWish(this, root, prefs, isRu)
             gear.requestFocus(); resetIdle()
         }
         startClock(d)
