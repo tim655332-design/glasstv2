@@ -50,8 +50,22 @@ class MainActivity : Activity() {
 
         val gear = FrameLayout(this).apply { layoutParams = lp((46*d).toInt(), (46*d).toInt()); GlassTvStyle.applyTvFocus(this, 16); setOnClickListener { openMenu() }; setOnLongClickListener { GlassDevMenu.open(this@MainActivity, root, prefs, wp, prefs.getBoolean("is_ru", true)) { setAmbient(true) }; true } }
         gear.addView(GlassIcons.create(this, GlassIcons.Type.GEAR, 24f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        top.addView(gear); uiLayer.addView(top, lp(-1, -2)); uiLayer.addView(View(this), lp(-1, 0, 1f))
-        uiLayer.addView(GlassPioneerBar.create(this, root, ru), lp(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = (12*d).toInt() })
+        top.addView(gear); uiLayer.addView(top, lp(-1, -2))
+
+        var pBar: LinearLayout? = null
+        val hideMusic = { pBar?.animate()?.alpha(0f)?.setDuration(300L)?.withEndAction { pBar?.visibility = View.GONE }?.start() }
+        pBar = GlassPioneerBar.create(this, root, ru) { hideMusic() }.apply { visibility = View.GONE; alpha = 0f }
+        val noteBtn = TextView(this).apply {
+            text = "♪"; textSize = 18f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            layoutParams = lp((46*d).toInt(), (38*d).toInt()).apply { topMargin = (8*d).toInt() }
+            GlassTvStyle.applyTvFocus(this, 14)
+            setOnClickListener { GlassUiKit.playClick(this@MainActivity, true); if (pBar?.visibility == View.VISIBLE) hideMusic() else { pBar?.visibility = View.VISIBLE; pBar?.animate()?.alpha(1f)?.setDuration(300L)?.start() } }
+        }
+        val rightCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+        rightCol.addView(noteBtn); rightCol.addView(GlassPioneerBar.createPulseBadge(this, ru), lp(-2, -2).apply { topMargin = (8*d).toInt() })
+        val musicRow = LinearLayout(this).apply { gravity = Gravity.TOP }
+        musicRow.addView(View(this), lp(0, 1, 1f)); musicRow.addView(pBar, lp(-2, -2).apply { topMargin = (8*d).toInt(); rightMargin = (12*d).toInt() }); musicRow.addView(rightCol)
+        uiLayer.addView(musicRow, lp(-1, 0, 1f))
         val bot = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
         wPill = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding((16*d).toInt(), (11*d).toInt(), (18*d).toInt(), (11*d).toInt()) }
         wPill.addView(GlassIcons.create(this, GlassIcons.Type.WEATHER, 20f))
