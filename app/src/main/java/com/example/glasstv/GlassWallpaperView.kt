@@ -65,7 +65,6 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
             "Azure Reef", "Golden Dawn", "Nordic Fjord", "Lava Flow", "Milky Way", "Arctic Ice", "Sakura", "Midnight Silk", "St. Helena [RARE]"
         )
     }
-
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat(); if (w <= 0f || h <= 0f) return
         val ny = isNewYear()
@@ -89,6 +88,7 @@ class GlassWallpaperView(ctx: Context) : View(ctx) {
         p.shader = null
         if (ny) {
             drawNewYearArt(c, w, h, nyIdx)
+            GlassNewYearShow.drawSantaSleigh(c, w, h, t, p)
             for (s in 0 until 45) {
                 val r1 = seeds[s * 3]; val r2 = seeds[s * 3 + 1]; val spd = 0.5f + seeds[s * 3 + 2]
                 val sx = ((r1 * w + sin(t * spd + s) * 35f) % w + w) % w; val sy = (r2 * h + t * 75f * spd) % h
