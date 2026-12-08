@@ -51,9 +51,7 @@ class MainActivity : Activity() {
         val gear = FrameLayout(this).apply { layoutParams = lp((46*d).toInt(), (46*d).toInt()); GlassTvStyle.applyTvFocus(this, 16); setOnClickListener { openMenu() }; setOnLongClickListener { GlassDevMenu.open(this@MainActivity, root, prefs, wp, prefs.getBoolean("is_ru", true)) { setAmbient(true) }; true } }
         gear.addView(GlassIcons.create(this, GlassIcons.Type.GEAR, 24f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         top.addView(gear); uiLayer.addView(top, lp(-1, -2)); uiLayer.addView(View(this), lp(-1, 0, 1f))
-
         uiLayer.addView(GlassPioneerBar.create(this, root, ru), lp(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = (12*d).toInt() })
-
         val bot = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
         wPill = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding((16*d).toInt(), (11*d).toInt(), (18*d).toInt(), (11*d).toInt()) }
         wPill.addView(GlassIcons.create(this, GlassIcons.Type.WEATHER, 20f))
@@ -121,40 +119,22 @@ class MainActivity : Activity() {
             clockTv.text = "$t\n${SimpleDateFormat("d MMM", Locale.getDefault()).apply { timeZone = tz }.format(Date())}"; ambientClockTv.text = t; applyTheme(d); h.postDelayed(this, 10000L)
         } }; r.run()
     }
+
     private fun setAmbient(on: Boolean) {
-        if (isAmbient == on) return
-        isAmbient = on
-        h.removeCallbacks(carouselRun)
-        if (on) { updateAmbSub(); h.postDelayed(carouselRun, 90000L) }
-        else if (wp.mode != 16) wp.mode = prefs.getInt("wp_mode", 0)
+        if (isAmbient == on) return; isAmbient = on; h.removeCallbacks(carouselRun)
+        if (on) { updateAmbSub(); h.postDelayed(carouselRun, 90000L) } else if (wp.mode != 16) wp.mode = prefs.getInt("wp_mode", 0)
         uiLayer.animate().alpha(if (on) 0f else 1f).setDuration(600L).setInterpolator(GlassIcons.smoothCurve).start()
-        ambientLayer.visibility = View.VISIBLE
-        ambientLayer.animate().alpha(if (on) 1f else 0f).setDuration(600L).setInterpolator(GlassIcons.smoothCurve)
-            .withEndAction { if (!on) ambientLayer.visibility = View.GONE }.start()
+        ambientLayer.visibility = View.VISIBLE; ambientLayer.animate().alpha(if (on) 1f else 0f).setDuration(600L).setInterpolator(GlassIcons.smoothCurve).withEndAction { if (!on) ambientLayer.visibility = View.GONE }.start()
     }
 
-    private fun resetIdle() {
-        setAmbient(false)
-        h.removeCallbacks(idleRun)
-        h.postDelayed(idleRun, 180000L)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        GlassMusicEngine.release()
-    }
-
+    private fun resetIdle() { setAmbient(false); h.removeCallbacks(idleRun); h.postDelayed(idleRun, 180000L) }
+    override fun onDestroy() { super.onDestroy(); GlassMusicEngine.release() }
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN) {
             if (isAmbient) { resetIdle(); return true }
             resetIdle()
-            if (e.keyCode == KeyEvent.KEYCODE_BACK && root.childCount <= 3) {
-                setAmbient(true)
-                return true
-            }
+            if (e.keyCode == KeyEvent.KEYCODE_BACK && root.childCount <= 3) { setAmbient(true); return true }
         }
         return super.dispatchKeyEvent(e)
     }
 }
-
-        uiLayer.animate().alpha(if (on) 0f else 1f).setDuration(600L).setInterpolator(GlassIcons.smoothCurve).start()
