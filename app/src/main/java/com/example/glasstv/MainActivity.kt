@@ -114,7 +114,10 @@ class MainActivity : Activity() {
 
     private fun lp(w: Int, h: Int, wt: Float = 0f) = LinearLayout.LayoutParams(w, h, wt)
     private fun openMenu() = GlassDialogs.openSettings(this, root, prefs, wp, prefs.getBoolean("is_ru", true)) { applyTheme(resources.displayMetrics.density) }
-    private fun updateAmbSub() { ambientSubTv.text = "${weatherTv.text}  •  ${GlassWallpaperView.names(prefs.getBoolean("is_ru", true))[wp.mode]}" }
+    private fun updateAmbSub() {
+        val cd = GlassNewYearShow.getCountdownText(prefs.getBoolean("is_ru", true))
+        ambientSubTv.text = if (cd != null) "${weatherTv.text}  •  $cd" else "${weatherTv.text}  •  ${GlassWallpaperView.names(prefs.getBoolean("is_ru", true))[wp.mode]}"
+    }
 
     private fun applyTheme(d: Float) {
         val hr = Calendar.getInstance(TimeZone.getTimeZone(tzId)).get(Calendar.HOUR_OF_DAY)
@@ -130,7 +133,10 @@ class MainActivity : Activity() {
     private fun startClock(d: Float) {
         val r = object : Runnable { override fun run() {
             val tz = TimeZone.getTimeZone(tzId); val t = SimpleDateFormat("HH:mm", Locale.getDefault()).apply { timeZone = tz }.format(Date())
-            clockTv.text = "$t\n${SimpleDateFormat("d MMM", Locale.getDefault()).apply { timeZone = tz }.format(Date())}"; ambientClockTv.text = t; applyTheme(d); h.postDelayed(this, 10000L)
+            val cd = GlassNewYearShow.getCountdownText(prefs.getBoolean("is_ru", true))
+            clockTv.text = if (cd != null) "$t\n$cd" else "$t\n${SimpleDateFormat("d MMM", Locale.getDefault()).apply { timeZone = tz }.format(Date())}"
+            ambientClockTv.text = t; GlassNewYearShow.checkMidnight(this@MainActivity, root, prefs.getBoolean("is_ru", true))
+            applyTheme(d); h.postDelayed(this, 1000L)
         } }; r.run()
     }
 
