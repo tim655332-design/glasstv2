@@ -100,14 +100,15 @@ class MainActivity : Activity() {
     private fun lp(w: Int, h: Int, wt: Float = 0f) = LinearLayout.LayoutParams(w, h, wt)
     private fun openMenu() = GlassDialogs.openSettings(this, root, prefs, wp, prefs.getBoolean("is_ru", true)) { applyTheme(resources.displayMetrics.density) }
     private fun updateAmbSub() { ambientSubTv.text = "${weatherTv.text}  •  ${GlassWallpaperView.names(prefs.getBoolean("is_ru", true))[wp.mode]}" }
-
     private fun applyTheme(d: Float) {
         val hr = Calendar.getInstance(TimeZone.getTimeZone(tzId)).get(Calendar.HOUR_OF_DAY)
         val night = prefs.getBoolean("auto_night", true) && (hr >= 23 || hr < 6)
-        val cols = when (if (night) 0 else prefs.getInt("theme_mode", 0)) { 1 -> intArrayOf(0x669D4EDD, 0x335A189A); 2 -> intArrayOf(0x55CBD5E1, 0x28475569); else -> intArrayOf(0x441E293B, 0xCC090D1A.toInt()) }
-        wPill.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, cols).apply { cornerRadius = 20f * d; setStroke((1.3f * d).toInt(), 0x55FFFFFF) }
-        dock.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, cols).apply { cornerRadius = 28f * d; setStroke((1.5f * d).toInt(), 0x66FFFFFF) }
-        uiLayer.alpha = if (night) 0.82f else 1f
+        val ny = GlassWallpaperView.isNewYear()
+        val cols = if (ny) intArrayOf(0x66065F46, 0xCC022C22.toInt()) else when (if (night) 0 else prefs.getInt("theme_mode", 0)) { 1 -> intArrayOf(0x669D4EDD, 0x335A189A); 2 -> intArrayOf(0x55CBD5E1, 0x28475569); else -> intArrayOf(0x441E293B, 0xCC090D1A.toInt()) }
+        val stroke = if (ny) 0xAAFFD166.toInt() else 0x66FFFFFF
+        wPill.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, cols).apply { cornerRadius = 20f * d; setStroke((1.4f * d).toInt(), stroke) }
+        dock.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, cols).apply { cornerRadius = 28f * d; setStroke((1.6f * d).toInt(), stroke) }
+        uiLayer.alpha = if (night && !ny) 0.82f else 1f
     }
 
     private fun startClock(d: Float) {
